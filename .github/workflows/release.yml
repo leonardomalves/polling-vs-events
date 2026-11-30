@@ -26,6 +26,6 @@ jobs:
       - run: pnpm run lint && pnpm -r run typecheck && pnpm -r run test:unit && pnpm -r run build
       - name: Extract release notes from CHANGELOG
         run: node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > RELEASE_NOTES.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           body_path: RELEASE_NOTES.md
