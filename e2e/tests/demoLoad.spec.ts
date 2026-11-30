@@ -103,7 +103,7 @@ test('E2E-008b: on /telemetry the load fills the flow within three collections a
   } finally {
     await stopLoad(page);
   }
-  await expect(page.getByTestId('demo-load-summary')).toContainText('escritas enviadas');
+  await expect(page.getByTestId('demo-load-summary')).toContainText('enviadas');
   await expect(page.getByTestId('demo-load-summary')).toContainText('0 com erro');
   await expect(page.getByTestId('demo-load-start')).toBeVisible();
 
@@ -195,12 +195,12 @@ test('E2E-008f: a custom rate of 20/s writes close to what was asked and never a
   const input = page.getByTestId('demo-load-custom');
   await expect(input).toHaveValue('5'); // the last rate chosen (Normal by default)
   await expect(input).toHaveAttribute('min', '1');
-  await expect(input).toHaveAttribute('max', '100');
+  await expect(input).toHaveAttribute('max', '2500');
   // invalid entries disable Iniciar and say the range in text
-  for (const bad of ['0', '101', '']) {
+  for (const bad of ['0', '2501', '']) {
     await input.fill(bad);
     await expect(page.getByTestId('demo-load-start')).toBeDisabled();
-    await expect(page.getByTestId('demo-load-error')).toHaveText('Use um inteiro de 1 a 100');
+    await expect(page.getByTestId('demo-load-error')).toHaveText('Use um inteiro de 1 a 2.500');
   }
   await input.fill('20');
   await expect(page.getByTestId('demo-load-start')).toBeEnabled();
@@ -214,7 +214,7 @@ test('E2E-008f: a custom rate of 20/s writes close to what was asked and never a
   await page.waitForTimeout(3_000);
   await stopLoad(page);
   const seconds = (Date.now() - t0) / 1000;
-  await expect(page.getByTestId('demo-load-summary')).toContainText('escritas enviadas');
+  await expect(page.getByTestId('demo-load-summary')).toContainText('enviadas');
   await page.waitForTimeout(1_000);
   const written = writes.count();
   // what was sent has landed in the API
@@ -249,3 +249,43 @@ for (const route of ['/telemetry', '/comparacao'] as const) {
     });
   }
 }
+
+test('E2E-008h: a high custom rate (1.000/s) shows requested and effective, a counted summary, and Parar ends it', async ({
+  page,
+}) => {
+  const writes = countWrites(page);
+  await waitForRoute(page, '/telemetry');
+  await page.getByTestId('demo-load-rate-custom').click();
+  const input = page.getByTestId('demo-load-custom');
+  await input.fill('2500');
+  await expect(page.getByTestId('demo-load-start')).toBeEnabled();
+  await input.fill('1000');
+  await page.getByTestId('demo-load-start').click();
+  await expect(page.getByTestId('demo-load-progress')).toBeVisible();
+  await expect(page.getByTestId('demo-load-requested')).toHaveText('1.000/s');
+  // the effective rate is a moving average of about 2 s: it shows a number after that
+  await expect(page.getByTestId('demo-load-effective')).toHaveText(/^[\d.]+\/s$/, {
+    timeout: 5_000,
+  });
+  const effective = readNumber(
+    ((await page.getByTestId('demo-load-effective').textContent()) ?? '').replace('/s', ''),
+  );
+  expect(effective).toBeGreaterThan(1);
+  expect(effective).toBeLessThanOrEqual(1000);
+  await stopLoad(page);
+  await expect(page.getByTestId('demo-load-progress')).toHaveCount(0);
+  const summary = (await page.getByTestId('demo-load-summary').textContent()) ?? '';
+  test.info().annotations.push({ type: 'measured', description: summary });
+  expect(summary).toMatch(
+    /^pedido 1\.000\/s · efetivo [\d.,]+\/s · [\d.]+ enviadas · [\d.]+ descartadas · [\d.]+ com erro$/,
+  );
+  // the summary is the one the page counted: sent plus failed to send is what went on the wire
+  const sent = Number((summary.match(/· ([\d.]+) enviadas/)?.[1] ?? '0').replace(/\./g, ''));
+  expect(sent).toBeGreaterThan(100);
+  expect(writes.count()).toBeLessThanOrEqual(sent);
+  expect(writes.count()).toBeGreaterThan(0);
+  // nothing more goes out after Parar
+  const after = writes.count();
+  await page.waitForTimeout(1_500);
+  expect(writes.count()).toBe(after);
+});

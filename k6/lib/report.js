@@ -38,6 +38,11 @@ export function evaluateValidity(i) {
       `escritas emitidas abaixo de 99% do planejado: ${i.writesEmitted} de ${i.writesPlanned} (${pct(i.writesEmitted / i.writesPlanned)})`,
     );
   }
+  if (i.requestedPerSecond > 0 && i.effectivePerSecond < i.requestedPerSecond * MIN_EMITTED_RATIO) {
+    reasons.push(
+      `taxa de escrita efetiva abaixo de 99% da pedida: ${i.effectivePerSecond.toFixed(1)}/s de ${i.requestedPerSecond}/s (a API ou o k6 não acompanhou)`,
+    );
+  }
   const err5xx = i.httpTotal > 0 ? i.http5xx / i.httpTotal : 0;
   if (err5xx > MAX_ERROR_RATIO) {
     reasons.push(`respostas 5xx acima de 0,5%: ${i.http5xx} de ${i.httpTotal} (${pct(err5xx)})`);
@@ -58,7 +63,10 @@ export function buildRound(params, delta, k6, startedAt) {
   const mapRate = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, rate(v)]));
   const planned = k6.writesEmitted + k6.writesDropped;
   const polling = params.mode === 'polling';
+  const effectivePerSecond = rate(delta.httpByKind.write || 0);
   const reasons = evaluateValidity({
+    requestedPerSecond: params.writesPerSecond,
+    effectivePerSecond,
     clientsTarget: params.clients,
     clientsConnected: polling ? k6.clientsStarted : k6.sseConnectedMin,
     writesPlanned: planned,
@@ -107,6 +115,14 @@ export function buildRound(params, delta, k6, startedAt) {
       eventsReceivedPerSecond: rate(delta.received),
     },
     writer: {
+      writes_requested: params.writesPerSecond * params.totalSeconds,
+      writes_emitted: k6.writesEmitted,
+      writes_requested_per_s: params.writesPerSecond,
+      writes_effective_per_s: effectivePerSecond,
+      batch: params.writer.batch,
+      vusPlanned: params.writer.preAllocatedVUs,
+      vusMax: params.writer.maxVUs,
+      vusPeakOfTest: k6.vusPeak,
       planned,
       emitted: k6.writesEmitted,
       dropped: k6.writesDropped,
@@ -192,10 +208,21 @@ export function compareRounds(polling, events) {
     events.sse.lagP95Ms === null ? 'n/d' : f1(events.sse.lagP95Ms),
   );
   row('Entrega p50 / p95 / p99 (ms) (amostras)', deliveryCell(polling), 'n/d *');
+  const wr = (r) => r.writer;
   row(
-    'Escritas planejadas x emitidas',
-    `${polling.writer.planned} x ${polling.writer.emitted}`,
-    `${events.writer.planned} x ${events.writer.emitted}`,
+    'Escritas pedidas/s | efetivas/s (writes_effective_per_s)',
+    `${wr(polling).writes_requested_per_s} | ${f1(wr(polling).writes_effective_per_s)}`,
+    `${wr(events).writes_requested_per_s} | ${f1(wr(events).writes_effective_per_s)}`,
+  );
+  row(
+    'Escritas pedidas x emitidas, total (writes_requested, writes_emitted)',
+    `${wr(polling).writes_requested} x ${wr(polling).writes_emitted}`,
+    `${wr(events).writes_requested} x ${wr(events).writes_emitted}`,
+  );
+  row(
+    'Iterações descartadas pelo k6 (escritas não enviadas)',
+    wr(polling).dropped,
+    wr(events).dropped,
   );
   row('p95 de escrita (ms)', f1(polling.writer.p95Ms), f1(events.writer.p95Ms));
   row('Rodada válida', polling.valid ? 'sim' : 'NÃO', events.valid ? 'sim' : 'NÃO');

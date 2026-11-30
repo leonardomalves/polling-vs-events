@@ -21,6 +21,11 @@ export interface DemoLoadState {
   running: boolean;
   /** Milliseconds left while running. */
   remainingMs: number;
+  /** The requested rate (clamped) and the rate sent over the last ~2 s (null in the first 2 s). */
+  requested: number;
+  effective: number | null;
+  /** The effective rate stayed under 80% of the requested for over 3 s (latched for the run). */
+  limitHit: boolean;
   /** 0 to 1 while running. */
   progress: number;
   /** Result of the last run; null before the first one and while running. */
@@ -30,8 +35,10 @@ export interface DemoLoadState {
 export interface DemoLoadOptions {
   baseUrl: string;
   fetchFn?: typeof fetch;
-  /** Pacing tick and display refresh, in ms. */
+  /** Pacing tick, in ms (small, so that high rates are paced finely). */
   tickMs?: number;
+  /** The display refreshes at most this often, in ms. */
+  displayMs?: number;
 }
 
 export interface DemoLoadControls extends DemoLoadState {
@@ -73,12 +80,15 @@ async function send(
 }
 
 export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
-  const { baseUrl, tickMs = 50 } = options;
+  const { baseUrl, tickMs = 25, displayMs = 250 } = options;
   const fetchRef = useRef(options.fetchFn);
   fetchRef.current = options.fetchFn;
   const [state, setState] = useState<DemoLoadState>({
     running: false,
     remainingMs: 0,
+    requested: 0,
+    effective: null,
+    limitHit: false,
     progress: 0,
     summary: null,
   });
@@ -90,7 +100,15 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
     window.clearInterval(current.timer);
     current.controller.abort();
     run.current = null;
-    setState({ running: false, remainingMs: 0, progress: 1, summary: current.load.summary() });
+    setState({
+      running: false,
+      remainingMs: 0,
+      requested: current.load.requestedRate(),
+      effective: null,
+      limitHit: false,
+      progress: 1,
+      summary: current.load.summary(),
+    });
   }, []);
 
   const stopWith = useCallback(
@@ -107,6 +125,7 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
       const load = createDemoLoad({ perSecond, now: Date.now, random: Math.random });
       const controller = new AbortController();
       let inFlight = 0;
+      let shownAt = 0;
       const doFetch = (i: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
         (fetchRef.current ?? fetch)(i, init);
       const pace = (): void => {
@@ -122,19 +141,24 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
             });
         }
         if (!load.isRunning()) finish();
-        else
+        else if (Date.now() - shownAt >= displayMs) {
+          shownAt = Date.now();
           setState({
             running: true,
             remainingMs: load.remainingMs(),
+            requested: load.requestedRate(),
+            effective: load.liveRate(),
+            limitHit: load.limitReached(),
             progress: load.progress(),
             summary: null,
           });
+        }
       };
       const timer = window.setInterval(pace, tickMs);
       run.current = { load, controller, timer };
       pace();
     },
-    [baseUrl, finish, tickMs],
+    [baseUrl, finish, tickMs, displayMs],
   );
 
   useEffect(() => {

@@ -9,18 +9,22 @@
  *
  * Copyright (c) 2026 Leonardo Lima
  */
-import { Info, Play, Square, Zap } from 'lucide-react';
+import { Info, Play, Square, TriangleAlert, Zap } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import {
   DEFAULT_INTENSITY,
   INTENSITIES,
   MAX_DURATION_MS,
   MAX_IN_FLIGHT,
-  MAX_RATE_PER_SECOND,
+  MAX_TOTAL_WRITES,
+  MAX_CUSTOM_RATE,
   MIN_CUSTOM_RATE,
   describeSummary,
+  formatRate,
   formatRemaining,
+  LIMIT_HINT,
   parseCustomRate,
+  summaryLine,
   type IntensityId,
 } from '../../domain/demoLoad';
 import { useApiStatus } from '../../lib/apiStatus';
@@ -43,9 +47,11 @@ const OPTIONS: readonly { id: Choice; label: string; testId: string }[] = [
   { id: 'custom', label: 'Personalizado', testId: 'demo-load-rate-custom' },
 ];
 
-const RANGE_TEXT = `um inteiro de ${MIN_CUSTOM_RATE} a ${MAX_RATE_PER_SECOND}`;
+const ptNumber = (n: number): string => new Intl.NumberFormat('pt-BR').format(n);
 
-const HELP = `A carga cria tickets reais no laboratório local (70% POST e 30% PATCH), por até ${MAX_DURATION_MS / 1000} s, e só começa quando você pede. O limite fica no cliente, porque a API não tem limite de taxa: no máximo ${MAX_RATE_PER_SECOND} escritas por segundo (Leve, Normal e Alta são 2, 5 e 15; só o personalizado vai até o teto), uma execução por vez e ${MAX_IN_FLIGHT} requisições em voo. Essas requisições não entram nos contadores dos painéis. A medição oficial é o make bench.`;
+const RANGE_TEXT = `um inteiro de ${MIN_CUSTOM_RATE} a ${ptNumber(MAX_CUSTOM_RATE)}`;
+
+const HELP = `A carga cria tickets reais no laboratório local (70% POST e 30% PATCH), por até ${MAX_DURATION_MS / 1000} s, e só começa quando você pede. O limite fica no cliente, porque a API não tem limite de taxa: o personalizado vai até ${ptNumber(MAX_CUSTOM_RATE)} escritas por segundo (Leve, Normal e Alta são 2, 5 e 15), mas o navegador não garante essa taxa: a efetiva é medida e mostrada ao lado da pedida, e o que ele não consegue enviar é descartado e contado. Uma execução por vez, ${MAX_IN_FLIGHT} requisições em voo e no máximo ${ptNumber(MAX_TOTAL_WRITES)} escritas por execução. Essas requisições não entram nos contadores dos painéis. Para taxas altas use o k6-compare; a medição oficial é o make bench.`;
 
 export interface DemoLoadControlProps {
   /** Test seam; the app passes nothing. */
@@ -81,6 +87,7 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
   const disabled = !load.running && (!healthy || rate === null);
   const unavailable = !load.running && !healthy;
   const summaryText = load.summary === null ? '' : describeSummary(load.summary);
+  const summaryShort = load.summary === null ? '' : summaryLine(load.summary);
 
   // polite announcements only at the start, the end and on error, never per write
   const { running, summary } = load;
@@ -92,6 +99,10 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
     setShowSummary(false);
     // the rate is read only at the start
   }, [running]);
+  // the hint about the limit is announced once per run: the flag is latched by the planner
+  useEffect(() => {
+    if (running && load.limitHit) setAnnounce(LIMIT_HINT);
+  }, [running, load.limitHit]);
   useEffect(() => {
     if (summary === null) return undefined;
     setAnnounce(describeSummary(summary));
@@ -108,7 +119,7 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
     >
       <span className={styles['title']}>
         <Icon icon={Zap} size={14} />
-        Gerar carga
+        <span className={styles['titleText']}>Gerar carga</span>
       </span>
       <SegmentedControl
         label="Intensidade da carga"
@@ -128,7 +139,7 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
             type="number"
             className={styles['input']}
             min={MIN_CUSTOM_RATE}
-            max={MAX_RATE_PER_SECOND}
+            max={MAX_CUSTOM_RATE}
             step={1}
             inputMode="numeric"
             value={customText}
@@ -171,7 +182,9 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
       <div className={styles['slot']}>
         {running ? (
           <div className={styles['progress']} data-testid="demo-load-progress">
-            <span className={styles['time']}>{formatRemaining(load.remainingMs)}</span>
+            <span className={styles['time']} data-testid="demo-load-time">
+              {formatRemaining(load.remainingMs)}
+            </span>
             <svg
               className={styles['bar']}
               width="72"
@@ -189,6 +202,19 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
                 rx="2"
               />
             </svg>
+            <span className={styles['rates']} data-testid="demo-load-rates">
+              pedido <b data-testid="demo-load-requested">{formatRate(load.requested)}/s</b> ·
+              efetivo{' '}
+              <b data-testid="demo-load-effective">
+                {load.effective === null ? '…' : `${formatRate(load.effective)}/s`}
+              </b>
+              {load.limitHit ? (
+                <span className={styles['limit']} title={LIMIT_HINT} data-testid="demo-load-hint">
+                  <Icon icon={TriangleAlert} size={12} /> no limite
+                  <span className="sr-only"> {LIMIT_HINT}</span>
+                </span>
+              ) : null}
+            </span>
           </div>
         ) : invalid ? (
           <p id={errorId} className={styles['error']} data-testid="demo-load-error">
@@ -200,7 +226,7 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
           </p>
         ) : showSummary ? (
           <p className={styles['note']} data-testid="demo-load-summary" title={summaryText}>
-            {summaryText}
+            {summaryShort}
           </p>
         ) : null}
       </div>

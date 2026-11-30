@@ -58,8 +58,6 @@
     color: var(--muted);
   }
   .error {
-    max-height: 28px;
-    overflow: hidden;
     color: var(--level-critical);
     font-size: var(--text-meta);
     line-height: 14px;
@@ -67,16 +65,42 @@
   .slot {
     display: flex;
     align-items: center;
-    width: 9.5rem;
+    width: 17rem;
     min-width: 0;
     height: 32px;
   }
   .progress {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 14px 14px;
+    justify-content: start;
+    align-items: center;
+    gap: 2px var(--space-2);
+    min-width: 0;
+  }
+  .rates {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: var(--text-label);
+    line-height: 14px;
+    white-space: nowrap;
+  }
+  .rates b {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-medium);
+  }
+  .limit {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 3px;
+    margin-left: var(--space-2);
+    color: var(--level-attention);
+    font-weight: var(--weight-semibold);
   }
   .time {
+    line-height: 14px;
     color: var(--ink);
     font-family: var(--font-mono);
     font-size: var(--text-meta);
@@ -89,10 +113,8 @@
     fill: var(--ink);
   }
   .note {
-    max-height: 28px;
-    overflow: hidden;
     color: var(--muted);
-    font-size: var(--text-meta);
+    font-size: var(--text-label);
     line-height: 14px;
   }
   .help {
@@ -140,44 +162,19 @@
     opacity: 1;
   }
   @media (max-width: 1279px), (max-height: 759px) {
-    .field {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .fieldLabel {
-      color: var(--muted);
-      font-size: var(--text-meta);
-      white-space: nowrap;
-    }
-    .input {
-      width: 4rem;
-      height: 32px;
-      padding: 0 var(--space-2);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-control);
-      background: var(--surface);
-      color: var(--ink);
-      font-family: var(--font-mono);
-      font-size: var(--text-body);
-      font-variant-numeric: tabular-nums;
-    }
-    .input[aria-invalid='true'] {
-      border-color: var(--level-critical);
-    }
-    .input:disabled {
-      color: var(--muted);
-    }
-    .error {
-      max-height: 28px;
-      overflow: hidden;
-      color: var(--level-critical);
-      font-size: var(--text-meta);
-      line-height: 14px;
-    }
     .slot {
       width: auto;
-      min-width: 9.5rem;
+      min-width: 17rem;
+    }
+  }
+  /* the icon is enough for the title where the room is short */
+  @media (max-width: 1439px) {
+    .titleText {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
     }
   }
 }

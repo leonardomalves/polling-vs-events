@@ -58,17 +58,15 @@ export function ComparePage({ options }: ComparePageProps) {
       <PageHeader
         title="Polling × Eventos"
         description="Mesmo painel, dois transportes"
-        actions={
-          <>
-            <DemoLoadControl />
-            <NewTicketButton api={writeApi} label="Criar ticket nos dois" />
-          </>
-        }
+        actions={<NewTicketButton api={writeApi} label="Criar ticket nos dois" />}
       />
-      <p className={styles['notice']} data-testid="compare-notice">
-        <Icon icon={Info} size={14} />
-        <span>Demonstração ao vivo; a medição oficial é o make bench.</span>
-      </p>
+      <div className={styles['noticeRow']}>
+        <p className={styles['notice']} data-testid="compare-notice">
+          <Icon icon={Info} size={14} />
+          <span>Demonstração ao vivo; a medição oficial é o make bench.</span>
+        </p>
+        <DemoLoadControl />
+      </div>
       <div className={styles['panels']}>
         <ComparePanel page={polling} />
         <ComparePanel page={events} />

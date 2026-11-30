@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readParams, effectiveTiming } from '../lib/params.js';
+import { readParams, effectiveTiming, writerPlan, estimateMemoryMb } from '../lib/params.js';
 import {
   parsePrometheus,
   snapshotFrom,
@@ -42,7 +42,7 @@ test('params: defaults, ranges and unknown values', () => {
   assert.equal(p.totalSeconds, p.warmupEffective + p.durationSeconds);
   assert.throws(() => readParams({ MODE: 'polling', CLIENTS: '2001' }), /fora da faixa/);
   assert.throws(
-    () => readParams({ MODE: 'polling', WRITES_PER_SECOND: '101' }),
+    () => readParams({ MODE: 'polling', WRITES_PER_SECOND: '2501' }),
     /WRITES_PER_SECOND/,
   );
   assert.throws(() => readParams({ MODE: 'polling', DURATION_SECONDS: '301' }), /DURATION_SECONDS/);
@@ -166,6 +166,8 @@ const params = (mode) => ({
   warmupEffective: 15,
   seedTickets: 50,
   createPct: 70,
+  totalSeconds: 45,
+  writer: { batch: 1, preAllocatedVUs: 10, maxVUs: 50 },
 });
 const delta = (total) => ({
   seconds: 30,
@@ -282,4 +284,73 @@ test('k6 summary values: thresholds, trends and missing metrics', () => {
   assert.equal(v.clientsStarted, 99);
   assert.deepEqual(v.thresholdsFailed, ['write_duration2 p(95)<1']);
   assert.equal(k6ValuesFrom({}, { min: 0, max: 0 }).writesEmitted, 0);
+});
+
+test('writer plan: Little law sizing, batches keep the mean rate and VUs are capped', () => {
+  const low = writerPlan(100, 0, 100, 3000);
+  assert.deepEqual(
+    [low.batch, low.iterations, low.timeUnitSeconds, low.preAllocatedVUs, low.maxVUs],
+    [1, 100, 1, 10, 50],
+  );
+  const high = writerPlan(2500, 0, 100, 3000);
+  // 13 writes per iteration, 2500 iterations per 13 s: exactly 2500 writes/s on average
+  assert.equal(high.batch, 13);
+  assert.equal((high.iterations / high.timeUnitSeconds) * high.batch, 2500);
+  assert.equal(high.preAllocatedVUs, Math.ceil((2500 / 13) * 0.05));
+  assert.equal(high.maxVUs, Math.ceil((2500 / 13) * 0.05 * 10));
+  assert.equal(writerPlan(2500, 1, 100, 3000).batch, 1);
+  assert.equal(writerPlan(2500, 1, 100, 3000).preAllocatedVUs, 125);
+  assert.equal(writerPlan(2500, 0, 2960, 3000).maxVUs, 40, 'capped by K6_MAX_VUS - clients');
+  assert.throws(() => writerPlan(2500, 1, 2990, 3000), /VUs insuficientes/);
+});
+
+test('memory estimate: refuses before any request and suggests how to fit', () => {
+  assert.ok(estimateMemoryMb('polling', 1000, 50) > estimateMemoryMb('events', 1000, 50));
+  const ok = readParams({ MODE: 'polling', CLIENTS: '500', WRITES_PER_SECOND: '2500' });
+  assert.ok(ok.estimatedMemoryMb < ok.memBudgetMb);
+  assert.equal(ok.writer.batch, 13);
+  assert.throws(
+    () => readParams({ MODE: 'polling', CLIENTS: '2000', WRITES_PER_SECOND: '2500' }),
+    /memória estimada do k6[\s\S]*Reduza CLIENTS \(cerca de \d+ cabem/,
+  );
+  // the same test fits with a bigger budget, and events VUs are cheaper than polling VUs
+  assert.doesNotThrow(() =>
+    readParams({
+      MODE: 'events',
+      CLIENTS: '2000',
+      WRITES_PER_SECOND: '2500',
+      K6_MEM_BUDGET_MB: '2000',
+    }),
+  );
+  assert.throws(() => readParams({ MODE: 'polling', K6_MEM_BUDGET_MB: '10' }), /K6_MEM_BUDGET_MB/);
+});
+
+test('validity: requested x emitted x effective write rate is never masked', () => {
+  const base = { ...params('polling'), writesPerSecond: 2500, totalSeconds: 45 };
+  const slow = { ...delta(2000), httpByKind: { poll: 100, write: 24000 }, httpTotal: 24100 };
+  const r = buildRound(base, slow, k6({ writesEmitted: 54000, writesDropped: 1000 }), 'x');
+  assert.equal(r.writer.writes_requested, 2500 * 45);
+  assert.equal(r.writer.writes_emitted, 54000);
+  assert.equal(r.writer.writes_requested_per_s, 2500);
+  assert.ok(Math.abs(r.writer.writes_effective_per_s - 800) < 1e-9);
+  assert.equal(r.valid, false);
+  assert.match(
+    r.invalidReasons.join(),
+    /taxa de escrita efetiva abaixo de 99% da pedida: 800\.0\/s de 2500\/s/,
+  );
+  assert.match(r.invalidReasons.join(), /escritas emitidas abaixo de 99%/);
+  const e = buildRound(params('events'), delta(310), k6(), 'x');
+  const text = compareRounds(r, e).text;
+  assert.match(text, /writes_effective_per_s/);
+  assert.match(text, /writes_requested, writes_emitted/);
+  assert.match(text, /Rodada polling INVÁLIDA/);
+});
+
+test('dropped iterations are converted to writes by the batch size', () => {
+  const m = {
+    dropped_iterations: { values: { count: 10 } },
+    writes_emitted: { values: { count: 100 } },
+  };
+  assert.equal(k6ValuesFrom(m, { min: 0, max: 0 }, 13).writesDropped, 130);
+  assert.equal(k6ValuesFrom(m, { min: 0, max: 0 }).writesDropped, 10);
 });

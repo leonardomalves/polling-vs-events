@@ -109,10 +109,11 @@ function failedThresholds(metrics) {
 }
 
 /** Values of the k6 end-of-test `data.metrics` that feed the round record. */
-export function k6ValuesFrom(metrics, sse) {
+export function k6ValuesFrom(metrics, sse, batch = 1) {
   return {
     writesEmitted: val(metrics, 'writes_emitted', 'count', 0),
-    writesDropped: val(metrics, 'dropped_iterations', 'count', 0),
+    // dropped iterations each stand for `batch` writes that were never sent
+    writesDropped: val(metrics, 'dropped_iterations', 'count', 0) * batch,
     writeP95Ms: val(metrics, 'write_duration', 'p(95)', 0),
     writeErrors: val(metrics, 'write_errors', 'count', 0),
     failedRatio: val(metrics, 'http_req_failed{kind:api}', 'rate', 0),
@@ -125,6 +126,7 @@ export function k6ValuesFrom(metrics, sse) {
       p99: val(metrics, 'delivery_ms', 'p(99)', 0),
       samples: val(metrics, 'delivery_samples', 'count', 0),
     },
+    vusPeak: val(metrics, 'vus_max', 'max', 0),
     thresholdsFailed: failedThresholds(metrics),
   };
 }

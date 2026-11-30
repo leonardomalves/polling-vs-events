@@ -64,6 +64,13 @@
   .card[data-variant='cell'] .spark[aria-hidden='true'] {
     display: none;
   }
+  /* a long reading (a big number and a unit with its window) takes the capsule's room, in a smaller size */
+  .card[data-variant='cell'][data-long='true'] .capsule {
+    display: none;
+  }
+  .card[data-variant='cell'][data-long='true'] .number {
+    font-size: 1.25rem;
+  }
   .card[data-variant='cell'] .label {
     letter-spacing: 0.02em;
   }

@@ -16,7 +16,12 @@ import {
   MAX_CONSECUTIVE_ERRORS,
   MAX_DURATION_MS,
   MAX_IN_FLIGHT,
-  MAX_RATE_PER_SECOND,
+  MAX_CUSTOM_RATE,
+  MAX_TOTAL_WRITES,
+  LIMIT_HINT,
+  formatRate,
+  summaryLine,
+  HINT_AFTER_MS,
   MIN_CUSTOM_RATE,
   parseCustomRate,
   createDemoLoad,
@@ -67,20 +72,20 @@ function drain(perSecond: number, random = seeded(7), durationMs?: number): Demo
 
 describe('ceilings (UT-091)', () => {
   it('exposes the fixed limits', () => {
-    expect(MAX_RATE_PER_SECOND).toBe(100);
+    expect(MAX_CUSTOM_RATE).toBe(2500);
+    expect(MAX_TOTAL_WRITES).toBe(100_000);
+    expect(MAX_IN_FLIGHT).toBe(64);
     expect(MIN_CUSTOM_RATE).toBe(1);
     expect(MAX_DURATION_MS).toBe(60_000);
-    expect(MAX_IN_FLIGHT).toBe(8);
     expect(MAX_CONSECUTIVE_ERRORS).toBe(3);
     expect(INTENSITIES.map((i) => i.perSecond)).toEqual([2, 5, 15]);
-    expect(Math.max(...INTENSITIES.map((i) => i.perSecond))).toBeLessThanOrEqual(
-      MAX_RATE_PER_SECOND,
-    );
+    expect(Math.max(...INTENSITIES.map((i) => i.perSecond))).toBeLessThanOrEqual(MAX_CUSTOM_RATE);
   });
 
   it('clamps the rate and the duration', () => {
-    expect(effectiveRate(1000)).toBe(100);
-    expect(effectiveRate(100)).toBe(100);
+    expect(effectiveRate(100_000)).toBe(2500);
+    expect(effectiveRate(2500)).toBe(2500);
+    expect(effectiveRate(1000)).toBe(1000);
     expect(effectiveRate(20)).toBe(20);
     expect(effectiveRate(5)).toBe(5);
     expect(effectiveRate(-1)).toBe(0);
@@ -92,10 +97,10 @@ describe('ceilings (UT-091)', () => {
   });
 
   it('never issues more than the ceiling per second nor runs past 60 s, even if asked for more', () => {
-    const writes = drain(1000, seeded(1), 10 * 60_000);
-    // 60 s at 100/s, counting the one at t = 0
-    expect(writes.length).toBeLessThanOrEqual(100 * 60 + 1);
-    expect(writes.length).toBeGreaterThan(100 * 59);
+    const writes = drain(100_000, seeded(1), 10 * 60_000);
+    // 60 s at 2,500/s would be 150,000: the safety ceiling of writes per run ends it first at the latest
+    expect(writes.length).toBeLessThanOrEqual(Math.min(MAX_TOTAL_WRITES, 2500 * 60 + 1));
+    expect(writes.length).toBeGreaterThan(50_000);
   });
 
   it('paces by the clock: 5/s over 10 s issues about 50', () => {
@@ -129,13 +134,13 @@ describe('ceilings (UT-091)', () => {
     },
   );
 
-  it('a custom rate of 1 to 100 per second is respected, and a lagging clock never makes it exceed the ceiling', () => {
-    for (const rate of [1, 20, 100]) {
+  it('a custom rate of 1 to 2,500 per second is respected, and a lagging clock never makes it exceed the ceiling', () => {
+    for (const rate of [1, 20, 100, 1000]) {
       const writes = drain(rate, seeded(11), 10_000);
       expect(writes.length).toBeGreaterThanOrEqual(rate * 9.9);
       expect(writes.length).toBeLessThanOrEqual(rate * 10 + 1);
     }
-    // the clock stalls for 30 s and then jumps: the catch-up is bounded by the elapsed time at 100/s
+    // the clock stalls for 30 s and then jumps: the catch-up is bounded by the elapsed time at 2,500/s
     const c = clock();
     const t0 = c.now();
     const load = createDemoLoad({ perSecond: 5000, now: c.now, random: seeded(1) });
@@ -146,7 +151,7 @@ describe('ceilings (UT-091)', () => {
     load.stop('stopped');
     const s = load.summary();
     expect((s?.sent ?? 0) + (s?.dropped ?? 0)).toBeLessThanOrEqual(
-      (100 * (c.now() - t0)) / 1000 + 1,
+      (2500 * (c.now() - t0)) / 1000 + 1,
     );
   });
 
@@ -234,13 +239,13 @@ describe('errors and limits in flight (UT-094 to UT-096)', () => {
     expect(load.next(0)).toEqual([]);
   });
 
-  it('never has more than 8 requests in flight: due writes beyond the cap are dropped, not queued', () => {
+  it('never has more than 64 requests in flight: due writes beyond the cap are dropped, not queued', () => {
     const c = clock();
-    const load = createDemoLoad({ perSecond: 15, now: c.now, random: seeded(1) });
-    c.advance(1000); // 16 writes are due
+    const load = createDemoLoad({ perSecond: 2500, now: c.now, random: seeded(1) });
+    c.advance(100); // 251 writes are due
     const issued = load.next(0);
     expect(issued).toHaveLength(MAX_IN_FLIGHT);
-    c.advance(1000);
+    c.advance(100);
     expect(load.next(MAX_IN_FLIGHT)).toEqual([]); // the API is slow: everything due is dropped
     expect(load.summary()).toBeNull();
     load.stop('stopped');
@@ -279,11 +284,13 @@ describe('errors and limits in flight (UT-094 to UT-096)', () => {
 });
 
 describe('custom rate input (UT-098)', () => {
-  it('accepts integers from 1 to 100 and refuses everything else', () => {
+  it('accepts integers from 1 to 2,500 and refuses everything else', () => {
     expect(parseCustomRate('1')).toBe(1);
     expect(parseCustomRate(' 20 ')).toBe(20);
     expect(parseCustomRate('100')).toBe(100);
-    for (const bad of ['', '0', '101', '-5', '1.5', '1e2', '2,5', 'abc', '+3', '10000', '0020x']) {
+    expect(parseCustomRate('2500')).toBe(2500);
+    expect(parseCustomRate('101')).toBe(101);
+    for (const bad of ['', '0', '2501', '-5', '1.5', '1e2', '2,5', 'abc', '+3', '10000', '0020x']) {
       expect(parseCustomRate(bad), bad).toBeNull();
     }
   });
@@ -295,7 +302,7 @@ describe('custom rate input (UT-098)', () => {
         if (v !== null) {
           expect(Number.isInteger(v)).toBe(true);
           expect(v).toBeGreaterThanOrEqual(1);
-          expect(v).toBeLessThanOrEqual(MAX_RATE_PER_SECOND);
+          expect(v).toBeLessThanOrEqual(MAX_CUSTOM_RATE);
         }
       }),
     );
@@ -303,27 +310,125 @@ describe('custom rate input (UT-098)', () => {
 });
 
 describe('texts (UT-097)', () => {
-  it('describes the summary in pt-BR, with the errors and the drops', () => {
-    expect(describeSummary({ sent: 120, failed: 0, dropped: 0, reason: 'finished' })).toBe(
-      'Carga concluída: 120 escritas enviadas, 0 com erro.',
+  const base = { requested: 1000, effective: 870.4, elapsedMs: 2000 };
+
+  it('describes the summary: requested, effective, sent, dropped and failed', () => {
+    const s = { ...base, sent: 1740, failed: 0, dropped: 12, reason: 'finished' as const };
+    expect(summaryLine(s)).toBe(
+      'pedido 1.000/s · efetivo 870/s · 1.740 enviadas · 12 descartadas · 0 com erro',
     );
-    expect(describeSummary({ sent: 1, failed: 1, dropped: 0, reason: 'stopped' })).toBe(
-      'Carga interrompida: 1 escrita enviada, 1 com erro.',
+    expect(describeSummary(s)).toBe(
+      'Carga concluída: pedido 1.000/s · efetivo 870/s · 1.740 enviadas · 12 descartadas · 0 com erro.',
     );
-    expect(describeSummary({ sent: 9, failed: 3, dropped: 4, reason: 'errors' })).toBe(
-      'Carga parada após 3 erros seguidos: 9 escritas enviadas, 3 com erro, 4 descartadas por lentidão.',
-    );
-    expect(describeSummary({ sent: 2, failed: 0, dropped: 0, reason: 'hidden' })).toContain(
-      'aba ficou oculta',
-    );
-    expect(describeSummary({ sent: 2, failed: 0, dropped: 0, reason: 'unmounted' })).toContain(
-      'cancelada',
-    );
+    expect(describeSummary({ ...s, reason: 'stopped' })).toContain('Carga interrompida');
+    expect(describeSummary({ ...s, reason: 'errors' })).toContain('parada após 3 erros seguidos');
+    expect(describeSummary({ ...s, reason: 'hidden' })).toContain('aba oculta');
+    expect(describeSummary({ ...s, reason: 'unmounted' })).toContain('cancelada');
+    expect(describeSummary({ ...s, reason: 'limit' })).toContain('limite de 100.000 escritas');
+  });
+
+  it('formats rates whole from 10/s and with one decimal below', () => {
+    expect(formatRate(2500)).toBe('2.500');
+    expect(formatRate(870.4)).toBe('870');
+    expect(formatRate(4.94)).toBe('4,9');
+    expect(formatRate(0)).toBe('0,0');
   });
 
   it('rounds the time left up to whole seconds', () => {
     expect(formatRemaining(59_001)).toBe('60 s');
     expect(formatRemaining(1)).toBe('1 s');
     expect(formatRemaining(-5)).toBe('0 s');
+  });
+});
+
+describe('effective rate, drops, total cap and the hint (UT-099)', () => {
+  it('counts what the browser could not send as dropped and computes the effective rate of the run', () => {
+    const c = clock();
+    const load = createDemoLoad({ perSecond: 1000, now: c.now, random: seeded(1) });
+    // the browser keeps 64 open and answers none: every later due write is dropped, never queued
+    let open = 0;
+    for (let i = 0; i < 40; i++) {
+      open += load.next(open).length;
+      c.advance(50);
+    }
+    load.stop('stopped');
+    const s = load.summary();
+    expect(open).toBe(MAX_IN_FLIGHT);
+    expect(s?.sent).toBe(MAX_IN_FLIGHT);
+    expect(s?.dropped).toBeGreaterThan(1000);
+    expect(s?.requested).toBe(1000);
+    expect(s?.elapsedMs).toBe(2000);
+    expect(s?.effective).toBeCloseTo(MAX_IN_FLIGHT / 2, 5);
+    expect((s?.sent ?? 0) + (s?.dropped ?? 0)).toBeLessThanOrEqual(1000 * 2 + 1);
+  });
+
+  it('measures the effective rate over about 2 s, and not before', () => {
+    const c = clock();
+    const load = createDemoLoad({ perSecond: 100, now: c.now, random: seeded(1) });
+    for (let i = 0; i < 20; i++) {
+      load.next(0);
+      c.advance(50);
+    }
+    expect(load.liveRate()).toBeNull(); // 1 s in
+    for (let i = 0; i < 60; i++) {
+      load.next(0);
+      c.advance(50);
+    }
+    expect(load.liveRate()).toBeGreaterThan(95);
+    expect(load.liveRate()).toBeLessThanOrEqual(101);
+    expect(load.requestedRate()).toBe(100);
+  });
+
+  it('ends by itself at the ceiling of writes per run, with the reason limit', () => {
+    const c = clock();
+    const load = createDemoLoad({ perSecond: 2500, now: c.now, random: seeded(1), maxTotal: 500 });
+    let sent = 0;
+    for (let i = 0; i < 200 && load.isRunning(); i++) {
+      sent += load.next(0).length;
+      c.advance(50);
+    }
+    expect(load.isRunning()).toBe(false);
+    expect(load.summary()).toMatchObject({ reason: 'limit', sent: 500 });
+    expect(sent).toBe(500);
+    expect(load.next(0)).toEqual([]);
+  });
+
+  it('shows the hint once the effective rate stays under 80% of the request for over 3 s, and keeps it', () => {
+    const c = clock();
+    const load = createDemoLoad({ perSecond: 1000, now: c.now, random: seeded(1) });
+    const seen: boolean[] = [];
+    let open = 0;
+    for (let i = 0; i < 160; i++) {
+      open += load.next(open).length; // never answered: the effective rate collapses
+      seen.push(load.limitReached());
+      c.advance(50);
+    }
+    const firstAt = seen.indexOf(true) * 50;
+    expect(firstAt).toBeGreaterThan(2000 + HINT_AFTER_MS - 1);
+    expect(firstAt).toBeLessThan(2000 + HINT_AFTER_MS + 500);
+    expect(seen.slice(seen.indexOf(true)).every(Boolean)).toBe(true);
+    expect(LIMIT_HINT).toContain('k6-compare');
+  });
+
+  it('never shows the hint when the browser keeps up', () => {
+    const c = clock();
+    const load = createDemoLoad({ perSecond: 200, now: c.now, random: seeded(1) });
+    for (let i = 0; i < 160; i++) {
+      load.next(0);
+      c.advance(50);
+    }
+    expect(load.limitReached()).toBe(false);
+  });
+
+  it('forgives the debt of a stalled clock instead of sending a burst, and counts nothing for it', () => {
+    const c = clock();
+    const load = createDemoLoad({ perSecond: 1000, now: c.now, random: seeded(1) });
+    c.advance(20_000);
+    const burst = load.next(0);
+    expect(burst.length).toBeLessThanOrEqual(MAX_IN_FLIGHT);
+    load.stop('stopped');
+    const s = load.summary();
+    // the catch-up is bounded by a quarter of a second of writes, not twenty seconds
+    expect((s?.sent ?? 0) + (s?.dropped ?? 0)).toBeLessThanOrEqual(251);
   });
 });

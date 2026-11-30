@@ -37,18 +37,20 @@ const sseRejected = new Counter('sse_rejected');
 const sseConnected = new Trend('sse_connected');
 const win = Object.fromEntries(FLAT_KEYS.map((k) => [k, new Gauge(`win_${k}`)]));
 
-const plannedWrites = P.writesPerSecond * P.totalSeconds;
+const plannedIterations =
+  P.writer.iterations * Math.ceil(P.totalSeconds / P.writer.timeUnitSeconds);
 
 export const options = {
   scenarios: {
     writers: {
       executor: 'constant-arrival-rate',
       exec: 'writer',
-      rate: P.writesPerSecond,
-      timeUnit: '1s',
+      // WRITES_PER_SECOND writes/s = `rate` iterations per `batch` seconds, each iteration sending `batch` writes
+      rate: P.writer.iterations,
+      timeUnit: `${P.writer.timeUnitSeconds}s`,
       duration: `${P.totalSeconds}s`,
-      preAllocatedVUs: Math.max(10, Math.ceil(P.writesPerSecond / 2)),
-      maxVUs: Math.max(50, P.writesPerSecond * 4),
+      preAllocatedVUs: P.writer.preAllocatedVUs,
+      maxVUs: P.writer.maxVUs,
       gracefulStop: '5s',
     },
     clients: {
@@ -74,8 +76,9 @@ export const options = {
   thresholds: {
     'http_req_failed{kind:api}': ['rate<0.01'],
     write_duration: ['p(95)<1000'],
-    dropped_iterations: [`count<=${Math.ceil(plannedWrites * 0.01)}`],
+    dropped_iterations: [`count<=${Math.ceil(plannedIterations * 0.01)}`],
   },
+  batchPerHost: P.writer.batch,
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
 };
 
@@ -84,7 +87,10 @@ function api(path, name, extra) {
 }
 
 function snapshotOf() {
-  const res = http.get(`${API}/metrics`, { tags: { name: 'GET /metrics', kind: 'obs' } });
+  const res = http.get(`${API}/metrics`, {
+    timeout: '5s',
+    tags: { name: 'GET /metrics', kind: 'obs' },
+  });
   if (res.status !== 200) return null;
   return snapshotFrom(parsePrometheus(res.body));
 }
@@ -124,33 +130,55 @@ function record(res, okStatus) {
   if (!check(res, { 'status esperado': (r) => r.status === okStatus })) writeErrors.add(1);
 }
 
-export function writer(data) {
-  if (Math.random() * 100 < P.createPct) {
-    const body = JSON.stringify({
-      title: `Escrita k6 ${Date.now()}`,
-      description: 'ticket criado pela carga k6',
-      priority: pick(PRIORITIES),
-    });
-    record(
-      http.post(`${API}/tickets`, body, {
-        headers: JSON_HEADERS,
-        tags: { name: 'POST /tickets', kind: 'api' },
-      }),
-      201,
-    );
-    return;
-  }
+function createRequest() {
+  const body = JSON.stringify({
+    title: `Escrita k6 ${Date.now()}`,
+    description: 'ticket criado pela carga k6',
+    priority: pick(PRIORITIES),
+  });
+  return {
+    expected: 201,
+    req: [
+      'POST',
+      `${API}/tickets`,
+      body,
+      { headers: JSON_HEADERS, timeout: '10s', tags: { name: 'POST /tickets', kind: 'api' } },
+    ],
+  };
+}
+
+function patchRequest(ids) {
   const patch =
     Math.random() < 0.5
       ? { priority: pick(PRIORITIES) }
       : { description: `atualizado pelo k6 em ${Date.now()}` };
-  record(
-    http.patch(`${API}/tickets/${pick(data.ids)}`, JSON.stringify(patch), {
-      headers: JSON_HEADERS,
-      tags: { name: 'PATCH /tickets/{id}', kind: 'api' },
-    }),
-    200,
-  );
+  return {
+    expected: 200,
+    req: [
+      'PATCH',
+      `${API}/tickets/${pick(ids)}`,
+      JSON.stringify(patch),
+      {
+        headers: JSON_HEADERS,
+        timeout: '10s',
+        tags: { name: 'PATCH /tickets/{id}', kind: 'api' },
+      },
+    ],
+  };
+}
+
+export function writer(data) {
+  const writes = [];
+  for (let i = 0; i < P.writer.batch; i++) {
+    writes.push(Math.random() * 100 < P.createPct ? createRequest() : patchRequest(data.ids));
+  }
+  if (writes.length === 1) {
+    const w = writes[0];
+    record(http.request(w.req[0], w.req[1], w.req[2], w.req[3]), w.expected);
+    return;
+  }
+  const responses = http.batch(writes.map((w) => w.req));
+  for (let i = 0; i < responses.length; i++) record(responses[i], writes[i].expected);
 }
 
 // Per-VU state: every VU has its own JavaScript runtime, so module-level variables are not shared.
@@ -268,7 +296,7 @@ export function handleSummary(data) {
   };
   const { delta, sse } = deltaFromFlat(gauge);
   const startedAt = new Date(Date.now() - P.totalSeconds * 1000).toISOString();
-  const round = buildRound(P, delta, k6ValuesFrom(metrics, sse), startedAt);
+  const round = buildRound(P, delta, k6ValuesFrom(metrics, sse, P.writer.batch), startedAt);
   const stamp = new Date()
     .toISOString()
     .replace(/[-:]/g, '')

@@ -118,7 +118,7 @@ test('load control with the custom field open', async ({ page }) => {
       x: 0,
       y: Math.max(0, box.y - pad),
       width: VIEWPORT.width,
-      height: box.height + 200,
+      height: box.height + 300,
     },
   });
 });

@@ -214,6 +214,10 @@ services:
       API_URL: http://api:3000
       K6_NO_USAGE_REPORT: 'true'
       HOME: /tmp
+      GOMEMLIMIT: ${K6_GOMEMLIMIT:-1400MiB}
+      GOMAXPROCS: ${K6_CPUS:-3}
+      K6_MEM_BUDGET_MB: ${K6_MEM_BUDGET_MB:-1200}
+      K6_MAX_VUS: ${K6_MAX_VUS:-3000}
     volumes:
       - ../k6:/scripts:ro
       - ../results:/results
@@ -222,6 +226,12 @@ services:
       - /tmp
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    # A big test must not take the machine down (Docker Desktop has ~4 GB shared with the whole stack). The memory
+    # model of k6/lib/params.js refuses a test whose estimate passes K6_MEM_BUDGET_MB (80% of the limit, the rest
+    # is headroom for the Go GC); GOMEMLIMIT makes the GC work harder before the kernel OOM killer would.
+    mem_limit: ${K6_MEM_LIMIT:-1536m}
+    cpus: ${K6_CPUS:-3}
+    pids_limit: 1024
 
   # One command, same test in both modes, comparison table at the end:
   #   docker compose run --rm -e CLIENTS=200 -e WRITES_PER_SECOND=10 -e DURATION_SECONDS=30 k6-compare
@@ -236,6 +246,10 @@ services:
       API_URL: http://api:3000
       K6_NO_USAGE_REPORT: 'true'
       HOME: /tmp
+      GOMEMLIMIT: ${K6_GOMEMLIMIT:-1400MiB}
+      GOMAXPROCS: ${K6_CPUS:-3}
+      K6_MEM_BUDGET_MB: ${K6_MEM_BUDGET_MB:-1200}
+      K6_MAX_VUS: ${K6_MAX_VUS:-3000}
       CLIENTS: ${CLIENTS:-100}
       WRITES_PER_SECOND: ${WRITES_PER_SECOND:-10}
       DURATION_SECONDS: ${DURATION_SECONDS:-30}
@@ -252,6 +266,12 @@ services:
       - /tmp
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    # A big test must not take the machine down (Docker Desktop has ~4 GB shared with the whole stack). The memory
+    # model of k6/lib/params.js refuses a test whose estimate passes K6_MEM_BUDGET_MB (80% of the limit, the rest
+    # is headroom for the Go GC); GOMEMLIMIT makes the GC work harder before the kernel OOM killer would.
+    mem_limit: ${K6_MEM_LIMIT:-1536m}
+    cpus: ${K6_CPUS:-3}
+    pids_limit: 1024
 
 volumes:
   pve_pgdata:

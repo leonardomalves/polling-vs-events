@@ -35,7 +35,7 @@ All numbers are labelled **"indicativo; a medição de referência é o make ben
 | ---------------------- | ------- | -------- | ----------------------------------------------------------------- |
 | `MODE`                 | -       | polling, events | `compare.js` only (set by `k6-compare`)                    |
 | `CLIENTS`              | 100     | 1..2000  | polling VUs or SSE connections kept open                          |
-| `WRITES_PER_SECOND`    | 10      | 1..100   | constant arrival rate of POST/PATCH (PATCH only priority/description) |
+| `WRITES_PER_SECOND`    | 10      | 1..2500  | constant arrival rate of POST/PATCH (PATCH only priority/description) |
 | `DURATION_SECONDS`     | 30      | 10..300  | measurement window                                                |
 | `POLL_INTERVAL_MS`     | 2000    | 500..10000 | polling interval (uniform initial delay per client)             |
 | `RAMP_SECONDS`         | 10      | 1..600   | effective ramp = max(RAMP_SECONDS, CLIENTS / 200)                 |
@@ -45,6 +45,20 @@ All numbers are labelled **"indicativo; a medição de referência é o make ben
 | `API_URL`              | http://api:3000 | -  | API as seen from the compose network                              |
 
 Out-of-range values abort the test before any request (the ranges are safety limits).
+
+## Scale and memory
+
+- **Writers**: above 200 writes/s each iteration sends a batch of up to 25 concurrent writes (`http.batch`), with `rate`
+  iterations per `batch` seconds, so the mean rate is exactly `WRITES_PER_SECOND` (`WRITE_BATCH` overrides, 0 = auto).
+  VUs follow Little's law: pre-allocated = iterations/s x 50 ms, max = 10x that (at least 50), capped by `K6_MAX_VUS - CLIENTS`.
+  Measured at 1000 writes/s: 71 VUs without batching, 31 with batches of 5.
+- **Memory**: measured with `docker stats` (about 1.2 MiB per polling VU, 0.6 per SSE VU, up to 2.5 per writer VU when the
+  API is saturated). The estimate is printed on refusal; a test whose estimate passes `K6_MEM_BUDGET_MB` (default 1200) is
+  refused before any request, with the number of clients that would fit. The compose services run with `mem_limit`
+  (`K6_MEM_LIMIT`, 1536m), `cpus` (`K6_CPUS`, 3) and `GOMEMLIMIT`.
+- **Honest validity**: a round whose effective write rate (writes the API received per second in the window) or emitted writes
+  fall below 99% of the requested ones is INVALID with the reason; the table and JSON show `writes_requested`,
+  `writes_emitted` and `writes_effective_per_s` side by side.
 
 ## What is measured
 

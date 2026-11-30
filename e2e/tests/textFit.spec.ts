@@ -11,6 +11,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import {
+  assertNoScroll,
   COLOR_SCHEMES,
   FOLD_PAGES,
   VIEWPORTS,
@@ -166,3 +167,36 @@ test('E2E-TEXT: the honesty notice of /comparacao is fully visible, without hove
     expect(fits, `notice fits at ${viewport.name}`).toBe(true);
   }
 });
+
+// the control with the custom field open and a high rate running (requested and effective, then the summary)
+for (const route of ['/telemetry', '/comparacao'] as const) {
+  for (const [viewport, scheme] of [
+    [VIEWPORTS[0], 'light'],
+    [VIEWPORTS[0], 'dark'],
+    [VIEWPORTS[1], 'dark'],
+  ] as const) {
+    test(`E2E-TEXT: ${route} keeps the load control whole with a high custom rate at ${viewport.name} (${scheme} theme)`, async ({
+      page,
+    }) => {
+      await useViewport(page, viewport);
+      await useColorScheme(page, scheme);
+      await waitForRoute(page, route);
+      await page.getByTestId('demo-load-rate-custom').click();
+      await page.getByTestId('demo-load-custom').fill('1000');
+      await page.getByTestId('demo-load-start').click();
+      await expect(page.getByTestId('demo-load-effective')).toHaveText(/^[\d.]+\/s$/, {
+        timeout: 6_000,
+      });
+      await assertTextFits(page, `${route} running`);
+      await expect(page.getByTestId('demo-load-progress')).toBeVisible();
+      const running = await page.getByTestId('demo-load-progress').boundingBox();
+      expect(running?.height).toBeLessThanOrEqual(32);
+      await page.getByTestId('demo-load-stop').click();
+      await expect(page.getByTestId('demo-load-summary')).toBeVisible();
+      await assertTextFits(page, `${route} summary`);
+      const summary = await page.getByTestId('demo-load-summary').boundingBox();
+      expect(summary?.height, 'the summary stays in its 32 px slot').toBeLessThanOrEqual(32);
+      await assertNoScroll(page);
+    });
+  }
+}

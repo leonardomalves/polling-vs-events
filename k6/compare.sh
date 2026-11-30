@@ -31,6 +31,7 @@ for MODE in polling events; do
   # 99 = a k6 threshold was crossed; the round record still exists and states its own validity
   if [ "$rc" -ne 0 ] && [ "$rc" -ne 99 ]; then
     echo "a rodada $MODE falhou (código $rc); nenhuma comparação foi gerada" >&2
+    [ "$rc" -eq 137 ] && echo "código 137: o k6 foi morto por falta de memória; reduza CLIENTS ou WRITES_PER_SECOND (ou aumente K6_MEM_LIMIT)" >&2
     exit "$rc"
   fi
   if [ ! -f "$OUT" ]; then

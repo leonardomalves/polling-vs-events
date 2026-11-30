@@ -95,6 +95,11 @@ export function KpiCard({
       data-variant={variant}
       data-level={empty ? 'unknown' : level}
       data-stale={stale ? 'true' : undefined}
+      data-long={
+        !empty && (value.length >= 7 || value.length + (unit?.length ?? 0) > 15)
+          ? 'true'
+          : undefined
+      }
       data-emphasis={emphasis ? 'true' : undefined}
       data-tip-dismissed={dismissed ? 'true' : undefined}
       onMouseLeave={() => setDismissed(false)}

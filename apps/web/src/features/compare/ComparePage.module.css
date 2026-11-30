@@ -15,11 +15,18 @@
     gap: var(--gap);
     align-content: start;
   }
+  .noticeRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    min-width: 0;
+  }
   .notice {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    margin-top: calc(-1 * var(--space-1));
     color: var(--muted);
     font-size: var(--text-meta);
     line-height: 16px;

@@ -93,7 +93,7 @@ export function PanelKpis({ page, layout, ticketCount }: PanelKpisProps) {
           id="delivery-p50"
           variant="cell"
           entity={mode}
-          icon={Timer}
+          {...(wide ? { icon: Timer } : {})}
           waitingText={polling ? contexts.p50 : waiting}
           label="Entrega p50"
           value={p50.value}
@@ -106,7 +106,7 @@ export function PanelKpis({ page, layout, ticketCount }: PanelKpisProps) {
           id="delivery-p95"
           variant="cell"
           entity={mode}
-          icon={Gauge}
+          {...(wide ? { icon: Gauge } : {})}
           waitingText={polling && wide ? contexts.p95 : waiting}
           label="Entrega p95"
           value={p95.value}
@@ -118,7 +118,7 @@ export function PanelKpis({ page, layout, ticketCount }: PanelKpisProps) {
           id="delivery-rate"
           variant="cell"
           entity={mode}
-          icon={ArrowDownToLine}
+          {...(wide ? { icon: ArrowDownToLine } : {})}
           waitingText={waiting}
           label="Recebidos/s"
           value={rate.value}
