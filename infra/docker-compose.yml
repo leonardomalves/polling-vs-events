@@ -109,7 +109,7 @@ services:
 
   prometheus:
     <<: *restart
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.16.0
     container_name: pve-prometheus
     command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=2d']
     volumes:
