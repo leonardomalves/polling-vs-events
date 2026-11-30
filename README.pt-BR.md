@@ -1,8 +1,8 @@
 # polling-vs-events
 
-[![CI](https://github.com/<owner>/polling-vs-events/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/polling-vs-events/actions/workflows/ci.yml)
+[![CI](https://github.com/leonardomalves/polling-vs-events/actions/workflows/ci.yml/badge.svg)](https://github.com/leonardomalves/polling-vs-events/actions/workflows/ci.yml)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/<owner>/polling-vs-events?include_prereleases)](https://github.com/<owner>/polling-vs-events/releases)
+[![Release](https://img.shields.io/github/v/release/leonardomalves/polling-vs-events?include_prereleases)](https://github.com/leonardomalves/polling-vs-events/releases)
 
 > [English](README.md) | Português (Brasil)
 
@@ -55,7 +55,7 @@ flowchart LR
 Pré-requisitos: Docker com Compose v2 e `make`. Nada além disso é necessário para subir a stack ou rodar o benchmark.
 
 ```bash
-git clone https://github.com/<owner>/polling-vs-events.git
+git clone https://github.com/leonardomalves/polling-vs-events.git
 cd polling-vs-events
 make up                   # cria o .env a partir de .env.example (valores só de desenvolvimento, sem segredos) e sobe a stack
 # sem make: cp .env.example .env && docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait

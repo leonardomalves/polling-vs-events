@@ -363,5 +363,5 @@ rastreado pelo catálogo de testes de `docs/04` (tabela "teste → critério").
 | AD-02 | O k6 vigente suporta cliente SSE nativamente ou por extensão? A decisão atual (ADR 0005) usa harness em Node para SSE e polling; confirmar se vale reavaliar. | Léo |
 | AD-03 | Fixar as versões exatas das imagens (`grafana/k6`, cAdvisor, Grafana, Prometheus, exporters) e o rótulo correto de contêiner no cAdvisor para o dashboard. | Léo |
 | AD-04 | Hardware de referência a declarar e data de início da implementação (Dia 1 do plano). | Léo |
-| AD-05 | Nome final do repositório e do proprietário no GitHub (hoje `<owner>` nos badges). | Léo |
+| AD-05 | Resolvida em 30/11/2026: repositório `leonardomalves/polling-vs-events` (privado até decisão de publicar). Falta decidir a visibilidade pública e o nome no npm, se houver. | Léo |
 | AD-06 | Print ou GIF do painel e do Grafana para o README (depende da implementação). | Léo |

@@ -33,4 +33,4 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Porta publicada do painel: 8080 passa a 8090 (conflito com outro serviço local).
 
-[Unreleased]: https://github.com/<owner>/polling-vs-events/compare/HEAD...HEAD
+[Unreleased]: https://github.com/leonardomalves/polling-vs-events/compare/HEAD...HEAD

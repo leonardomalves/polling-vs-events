@@ -17,7 +17,7 @@ sobre o que mede. Contribuições que mantêm isso são bem-vindas. O guia compl
 Pré-requisitos: Docker com Compose v2, Node.js 22 LTS, pnpm e `make`.
 
 ```bash
-git clone https://github.com/<owner>/polling-vs-events.git
+git clone https://github.com/leonardomalves/polling-vs-events.git
 cd polling-vs-events
 make setup     # instala dependências e cria .env a partir de .env.example
 make up        # sobe Postgres, Redis, API, web, Prometheus e Grafana

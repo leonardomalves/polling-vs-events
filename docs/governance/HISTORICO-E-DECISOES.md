@@ -25,6 +25,7 @@ Fonte única de requisitos: o dossiê "Projetos open source" (28/11/2026), seç�
 | 30/11/2026 | Primeiro `make bench-ci` a frio: repetição de polling INVÁLIDA (RN-008: 94,9% das escritas emitidas), RNF-001 INCONCLUSIVE. Repetição com a stack aquecida: válida, redução de 90,6%. | `results/` (execuções locais) |
 | 30/11/2026 | `make bench` completo (1.000 clientes, 20 escritas/s, 3 repetições por modo, todas válidas): redução de 96,1% das queries/s no banco, P95 de entrega de 41 ms no modo eventos, CPU da API de 88,4% contra 40,3% no polling. Relatório de referência em `results/example-report.md`. | `results/example-report.md` |
 | 30/11/2026 | Suíte E2E (Playwright, Chrome): E2E-001 (ticket aparece em 381 ms), E2E-002 (queda de rede de 10 s, replay sem snapshot), E2E-003, E2E-004/005 (intervalos de 2000 e 5000 ms), OT-001, OT-002 e OT-003 passam; job `e2e` no CI. | `e2e/` |
+| 30/11/2026 | Repositório publicado no GitHub (privado) e `main` enviada. O CI não iniciou: os jobs foram bloqueados por falha de pagamento ou limite de gastos da conta, então nenhum workflow rodou ainda. | GitHub Actions (anotação do job) |
 | (a definir) | Início da implementação (Dia 1 do plano). | `[A DEFINIR: Léo]` (AD-04) |
 
 ## 3. Registro de decisões
@@ -54,6 +55,7 @@ Situação: **Vigente** (aceita e em uso), **Vigente (premissa)** (marcada como 
 | DEC-019 | 29/11/2026 | O cliente de eventos aplica jitter aleatório antes de recarregar o snapshot após `reset` e limita resets consecutivos. | Evitar que uma queda do Redis reproduza no banco a rajada de leituras do polling (T-15, RISK-11). | Recarregar imediatamente. | `docs/05`, T-15; `docs/03`, seções 6.2 e 8.2 | Vigente |
 | DEC-020 | 30/11/2026 | Porta publicada do painel (`web`) muda de 8080 para 8090. | A porta 8080 da máquina de desenvolvimento já estava ocupada por outro projeto; o navegador chegava a ele e não ao laboratório. | Manter 8080 e exigir que o usuário libere a porta; 8081 e 8888 (livres no momento, sem vantagem). | Execução local; `infra/docker-compose.yml`, `Makefile`, `scripts/bench.sh` | Vigente |
 | DEC-021 | 30/11/2026 | E2E-002 usa um proxy TCP de teste que corta os sockets, e não `context.setOffline`. | `setOffline` não derrubou a conexão SSE já aberta: o ticket criado durante a queda chegou ao navegador, e o teste passaria sem provar RF-003. | `context.setOffline` (reprovado empiricamente); `docker pause` da API (impede criar os tickets durante a queda). | Execução local; `docs/04` 4.4; `e2e/support/flakyProxy.ts` | Vigente (substitui a pendência de `docs/04` 4.4) |
+| DEC-022 | 30/11/2026 | Repositório criado em `leonardomalves/polling-vs-events`, com visibilidade privada. | Não houve instrução de visibilidade; privado é reversível e público não. | Criar como público. | Execução local; `gh repo create` | Vigente |
 
 Nenhuma decisão foi substituída até esta data.
 
@@ -67,7 +69,7 @@ Todas com responsável Léo, salvo indicação. Nenhuma bloqueia o início da im
 | AD-02 | O k6 vigente suporta cliente SSE (nativo ou por extensão)? Reavaliar o uso do harness Node. | `docs/01`, ADR 0005 | Não |
 | AD-03 | Fixar versões exatas de imagens (k6, cAdvisor, Grafana, Prometheus, exporters), versão do pnpm, rótulo `name` do cAdvisor e nomes de métricas dos exporters. | `docs/06`, `docs/07` | Dia 1 e Dia 3 do plano |
 | AD-04 | Hardware de referência e data de início da implementação. | `docs/08`, README | Não |
-| AD-05 | Nome final do repositório e do proprietário no GitHub (hoje `<owner>` nos badges e links). | README, `docs/07` | Publicação |
+| AD-05 | Resolvida em 30/11/2026: repositório `leonardomalves/polling-vs-events`, criado como privado. Falta decidir a visibilidade pública. | Léo | Esta documentação | Publicação do repositório |
 | AD-06 | Print ou GIF do painel e do Grafana para o README. | README | Tag `v0.1.0` |
 | AD-07 | Fórmula de memória do contêiner por versão de cgroup para o relatório. | `docs/03`, seção 9.2 | Não |
 | AD-08 | Técnica de queda de rede no E2E-002 (`setOffline` ou proxy TCP de teste). | `docs/04`, seção 4.4 | Não |

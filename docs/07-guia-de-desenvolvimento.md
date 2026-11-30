@@ -114,7 +114,7 @@ polling-vs-events/
 ## 3. Setup em um comando
 
 ```bash
-git clone https://github.com/<owner>/polling-vs-events.git && cd polling-vs-events && make setup up
+git clone https://github.com/leonardomalves/polling-vs-events.git && cd polling-vs-events && make setup up
 ```
 
 `make setup` instala dependências (`pnpm install --frozen-lockfile`) e cria `.env` a partir de `.env.example` se não existir. `make up` constrói e sobe a stack e **espera os
