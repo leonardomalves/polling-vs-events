@@ -14,7 +14,7 @@ SHELL := bash
 COMPOSE := docker compose --env-file .env -f infra/docker-compose.yml
 
 .PHONY: help setup env up down logs ps seed dev lint format typecheck test test-unit test-integration \
-        contract build test-e2e bench bench-ci bench-crosscheck chaos report clean
+        contract build test-e2e bench bench-ci bench-crosscheck chaos report clean load load-compare test-k6
 
 help: ## Lista os alvos
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-18s %s\n", $$1, $$2}'
@@ -36,7 +36,7 @@ down: env ## Para a stack (mantém volumes)
 	$(COMPOSE) down
 
 clean: env ## Para a stack e remove volumes e resultados gerados
-	$(COMPOSE) --profile bench down -v --remove-orphans
+	$(COMPOSE) --profile bench --profile tools down -v --remove-orphans
 	rm -rf results/report.md results/report.json results/raw
 
 logs: env ## Segue os logs da API
@@ -87,6 +87,17 @@ bench-ci: env ## Benchmark reduzido (o mesmo do CI)
 
 bench-crosscheck: up ## Valida o harness de polling com k6 (até 1000 VUs)
 	$(COMPOSE) --profile bench run --rm --entrypoint k6 bench run /app/bench/k6/polling-clients.js
+
+load: env ## k6 compare.js em um modo (MODE=polling|events CLIENTS=... WRITES_PER_SECOND=... DURATION_SECONDS=...)
+	$(COMPOSE) --profile tools run --rm k6 run /scripts/scenarios/compare.js \
+	  -e MODE=$${MODE:-polling} -e CLIENTS=$${CLIENTS:-100} -e WRITES_PER_SECOND=$${WRITES_PER_SECOND:-10} \
+	  -e DURATION_SECONDS=$${DURATION_SECONDS:-30} -e POLL_INTERVAL_MS=$${POLL_INTERVAL_MS:-2000}
+
+load-compare: env ## Mesmo teste k6 nos dois modos e tabela lado a lado (CLIENTS=... WRITES_PER_SECOND=... DURATION_SECONDS=...)
+	$(COMPOSE) --profile tools run --rm k6-compare
+
+test-k6: ## Testes da lógica de comparação do k6 (precisa de Node)
+	node --test k6/test
 
 chaos: env ## Cenários de caos CH-001 a CH-003
 	BENCH_SCENARIO=chaos ./scripts/bench.sh

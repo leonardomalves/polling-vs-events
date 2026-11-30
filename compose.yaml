@@ -1,0 +1,15 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        compose.yaml
+# @description Root entry point (ADR 0010): includes the lab stack so "docker compose up -d --build --wait" works from the repository root without -f, make or .env.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+# same project name as infra/docker-compose.yml, so root and make commands share containers, network and volumes
+name: pve
+
+include:
+  - infra/docker-compose.yml

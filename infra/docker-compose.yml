@@ -4,7 +4,7 @@
 #
 # @project     polling-vs-events
 # @file        docker-compose.yml
-# @description Compose stack of the polling-vs-events lab (Postgres, Redis, API, web, observability, bench profile).
+# @description Compose stack of the polling-vs-events lab (Postgres, Redis, API, web, observability, bench and tools profiles).
 #
 # Copyright (c) 2026 Leonardo Lima
 
@@ -202,6 +202,56 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     ulimits:
       nofile: { soft: 65536, hard: 65536 }
+
+  # k6 on the command line (profile "tools"): docker compose run --rm k6 run /scripts/scenarios/compare.js -e MODE=polling
+  k6:
+    profiles: ['tools']
+    image: grafana/k6:${K6_VERSION:-0.54.0}
+    depends_on:
+      api: { condition: service_healthy }
+    user: '${K6_UID:-1000}:${K6_GID:-1000}'
+    environment:
+      API_URL: http://api:3000
+      K6_NO_USAGE_REPORT: 'true'
+      HOME: /tmp
+    volumes:
+      - ../k6:/scripts:ro
+      - ../results:/results
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+  # One command, same test in both modes, comparison table at the end:
+  #   docker compose run --rm -e CLIENTS=200 -e WRITES_PER_SECOND=10 -e DURATION_SECONDS=30 k6-compare
+  k6-compare:
+    profiles: ['tools']
+    image: grafana/k6:${K6_VERSION:-0.54.0}
+    entrypoint: ['/bin/sh', '/scripts/compare.sh']
+    depends_on:
+      api: { condition: service_healthy }
+    user: '${K6_UID:-1000}:${K6_GID:-1000}'
+    environment:
+      API_URL: http://api:3000
+      K6_NO_USAGE_REPORT: 'true'
+      HOME: /tmp
+      CLIENTS: ${CLIENTS:-100}
+      WRITES_PER_SECOND: ${WRITES_PER_SECOND:-10}
+      DURATION_SECONDS: ${DURATION_SECONDS:-30}
+      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-2000}
+      RAMP_SECONDS: ${RAMP_SECONDS:-10}
+      WARMUP_SECONDS: ${WARMUP_SECONDS:-15}
+      SEED_TICKETS: ${SEED_TICKETS:-50}
+      WRITE_MIX_CREATE_PCT: ${WRITE_MIX_CREATE_PCT:-70}
+    volumes:
+      - ../k6:/scripts:ro
+      - ../results:/results
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
 
 volumes:
   pve_pgdata:
