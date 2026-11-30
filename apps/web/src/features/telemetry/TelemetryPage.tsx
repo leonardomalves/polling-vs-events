@@ -19,6 +19,7 @@ import { formatSeconds } from '../../domain/format';
 import { useNow } from '../../lib/useDomHelpers';
 import { useTelemetry } from '../../lib/useTelemetry';
 import { Badge, Button, KpiStrip, PageHeader } from '../../ui';
+import { DemoLoadControl } from '../demo-load/DemoLoadControl';
 import { AttentionStrip, HealthPill } from './HealthPill';
 import { DetailsPanel } from './DetailsPanel';
 import { FlowStrip } from './FlowStrip';
@@ -108,11 +109,14 @@ export function TelemetryPage(): ReactNode {
           </div>
         }
       />
-      <AttentionStrip
-        summary={health}
-        paused={feed.paused}
-        notices={notice === null ? [] : [notice]}
-      />
+      <div className={styles['band']}>
+        <AttentionStrip
+          summary={health}
+          paused={feed.paused}
+          notices={notice === null ? [] : [notice]}
+        />
+        <DemoLoadControl />
+      </div>
       <KpiStrip label="Indicadores da API" count={7} testId="telemetry-kpis">
         {KPI_ORDER.map((id) => (
           <TelemetryKpi key={id} view={kpis[id]} />

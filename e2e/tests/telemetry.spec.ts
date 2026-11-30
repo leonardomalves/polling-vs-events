@@ -100,8 +100,14 @@ test('E2E-TEL-002: seven KPIs in reading order, the event flow, four charts and 
   }
   for (const id of TAB_CHART_IDS) {
     await showChart(page, id);
-    // the distribution is bars, not an SVG plot
-    if (id !== 'latency-dist') await expect(page.getByTestId(`chart-${id}-svg`), id).toBeVisible();
+    // the distribution is bars; the 5xx share has no value without API traffic in the last minute, and
+    // then the chart says so instead of drawing a zero
+    if (id === 'latency-dist') continue;
+    if (id === 'http-errors') {
+      await expect(page.getByTestId('chart-http-errors-plot')).toBeVisible();
+      continue;
+    }
+    await expect(page.getByTestId(`chart-${id}-svg`), id).toBeVisible();
   }
 });
 

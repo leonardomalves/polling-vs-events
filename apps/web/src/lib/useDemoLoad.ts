@@ -1,0 +1,159 @@
+/**
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        useDemoLoad.ts
+ * @description Runs the demo load: real writes to the API paced by the domain planner, through a client with no request counter, cancelled by an AbortController on stop, hidden tab or unmount.
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createDemoLoad,
+  type DemoLoad,
+  type DemoSummary,
+  type DemoWrite,
+} from '../domain/demoLoad';
+
+export interface DemoLoadState {
+  running: boolean;
+  /** Milliseconds left while running. */
+  remainingMs: number;
+  /** 0 to 1 while running. */
+  progress: number;
+  /** Result of the last run; null before the first one and while running. */
+  summary: DemoSummary | null;
+}
+
+export interface DemoLoadOptions {
+  baseUrl: string;
+  fetchFn?: typeof fetch;
+  /** Pacing tick and display refresh, in ms. */
+  tickMs?: number;
+}
+
+export interface DemoLoadControls extends DemoLoadState {
+  /** Starts a run at `perSecond` writes per second (the domain clamps it to its ceiling). */
+  start(perSecond: number): void;
+  stop(): void;
+}
+
+const JSON_UTF8 = { 'content-type': 'application/json; charset=utf-8', accept: 'application/json' };
+
+/** One write. Returns the id of a created ticket; throws on a network error or a 5xx answer. */
+async function send(
+  write: DemoWrite,
+  baseUrl: string,
+  fetchFn: typeof fetch,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  const isPost = write.kind === 'post';
+  const url = isPost ? `${baseUrl}/tickets` : `${baseUrl}/tickets/${write.id}`;
+  const body = isPost
+    ? {
+        title: write.title,
+        description: 'Criado pela carga de demonstração.',
+        priority: write.priority,
+      }
+    : { [write.field]: write.value };
+  const res = await fetchFn(url, {
+    method: isPost ? 'POST' : 'PATCH',
+    headers: JSON_UTF8,
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
+  if (!isPost || !res.ok) return undefined; // a 4xx is not a server failure: it does not stop the run
+  const created: unknown = await res.json();
+  const id =
+    typeof created === 'object' && created !== null ? (created as { id?: unknown }).id : undefined;
+  return typeof id === 'string' ? id : undefined;
+}
+
+export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
+  const { baseUrl, tickMs = 50 } = options;
+  const fetchRef = useRef(options.fetchFn);
+  fetchRef.current = options.fetchFn;
+  const [state, setState] = useState<DemoLoadState>({
+    running: false,
+    remainingMs: 0,
+    progress: 0,
+    summary: null,
+  });
+  const run = useRef<{ load: DemoLoad; controller: AbortController; timer: number } | null>(null);
+
+  const finish = useCallback((): void => {
+    const current = run.current;
+    if (current === null) return;
+    window.clearInterval(current.timer);
+    current.controller.abort();
+    run.current = null;
+    setState({ running: false, remainingMs: 0, progress: 1, summary: current.load.summary() });
+  }, []);
+
+  const stopWith = useCallback(
+    (reason: 'stopped' | 'hidden' | 'unmounted'): void => {
+      run.current?.load.stop(reason);
+      finish();
+    },
+    [finish],
+  );
+
+  const start = useCallback(
+    (perSecond: number): void => {
+      if (run.current !== null) return; // one run at a time
+      const load = createDemoLoad({ perSecond, now: Date.now, random: Math.random });
+      const controller = new AbortController();
+      let inFlight = 0;
+      const doFetch = (i: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+        (fetchRef.current ?? fetch)(i, init);
+      const pace = (): void => {
+        for (const write of load.next(inFlight)) {
+          inFlight += 1;
+          send(write, baseUrl, doFetch, controller.signal)
+            .then((id) => load.report(write, id === undefined ? { ok: true } : { ok: true, id }))
+            .catch(() => {
+              if (!controller.signal.aborted) load.report(write, { ok: false });
+            })
+            .finally(() => {
+              inFlight -= 1;
+            });
+        }
+        if (!load.isRunning()) finish();
+        else
+          setState({
+            running: true,
+            remainingMs: load.remainingMs(),
+            progress: load.progress(),
+            summary: null,
+          });
+      };
+      const timer = window.setInterval(pace, tickMs);
+      run.current = { load, controller, timer };
+      pace();
+    },
+    [baseUrl, finish, tickMs],
+  );
+
+  useEffect(() => {
+    const onVisibility = (): void => {
+      // decision: a hidden tab stops the run (a throttled timer would pace it badly) and says so
+      if (document.visibilityState === 'hidden') stopWith('hidden');
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      const current = run.current;
+      if (current !== null) {
+        window.clearInterval(current.timer);
+        current.controller.abort();
+        run.current = null;
+      }
+    };
+  }, [stopWith]);
+
+  const stop = useCallback(() => stopWith('stopped'), [stopWith]);
+  return { ...state, start, stop };
+}

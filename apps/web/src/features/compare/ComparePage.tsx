@@ -17,6 +17,7 @@ import { PageHeader } from '../../ui';
 import { NewTicketButton } from '../tickets/NewTicketButton';
 import { ticketsApiStatus, worstApiStatus } from '../tickets/ticketsView';
 import { useTicketsFeed, type TicketsFeedOptions } from '../tickets/useTicketsFeed';
+import { DemoLoadControl } from '../demo-load/DemoLoadControl';
 import { BenchmarkCard } from './BenchmarkCard';
 import { CompareChart } from './CompareChart';
 import styles from './ComparePage.module.css';
@@ -56,7 +57,12 @@ export function ComparePage({ options }: ComparePageProps) {
       <PageHeader
         title="Polling × Eventos"
         description="Mesmo painel, dois transportes. Demonstração ao vivo; a medição oficial é o make bench."
-        actions={<NewTicketButton api={writeApi} label="Criar ticket nos dois" />}
+        actions={
+          <>
+            <DemoLoadControl />
+            <NewTicketButton api={writeApi} label="Criar ticket nos dois" />
+          </>
+        }
       />
       <div className={styles['panels']}>
         <ComparePanel page={polling} />
