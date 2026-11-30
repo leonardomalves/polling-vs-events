@@ -13,7 +13,9 @@ import { useRef } from 'react';
 import type { Api } from '../lib/api';
 import type { ClientState } from '../lib/clientState';
 import type { RequestCounter as Counter } from '../lib/requestCounter';
+import { useDeliveryStats } from '../lib/useDeliveryStats';
 import type { TicketsFeed } from '../lib/useTicketsPolling';
+import { DeliveryScoreboard } from './DeliveryScoreboard';
 import { ConnectionStatus } from './ConnectionStatus';
 import { ModeBadge, type ModeBadgeProps } from './ModeBadge';
 import { NewTicketButton } from './NewTicketButton';
@@ -33,6 +35,7 @@ export function Dashboard({ mode, intervalMs, feed, api, counter, description }:
   // "loaded" turns true after the first snapshot and stays true (a later reset reloads silently)
   const everLoaded = useRef(false);
   const state: ClientState = feed.state;
+  const delivery = useDeliveryStats(feed.tickets, state);
   if (state !== 'loading_snapshot') everLoaded.current = true;
 
   return (
@@ -47,6 +50,7 @@ export function Dashboard({ mode, intervalMs, feed, api, counter, description }:
         <NewTicketButton api={api} />
         <RequestCounter counter={counter} />
       </div>
+      <DeliveryScoreboard feed={delivery} />
       <TicketTable tickets={feed.tickets} loaded={everLoaded.current} />
     </div>
   );

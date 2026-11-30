@@ -26,6 +26,7 @@ Fonte única de requisitos: o dossiê "Projetos open source" (28/11/2026), seç�
 | 30/11/2026 | `make bench` completo (1.000 clientes, 20 escritas/s, 3 repetições por modo, todas válidas): redução de 96,1% das queries/s no banco, P95 de entrega de 41 ms no modo eventos, CPU da API de 88,4% contra 40,3% no polling. Relatório de referência em `results/example-report.md`. | `results/example-report.md` |
 | 30/11/2026 | Suíte E2E (Playwright, Chrome): E2E-001 (ticket aparece em 381 ms), E2E-002 (queda de rede de 10 s, replay sem snapshot), E2E-003, E2E-004/005 (intervalos de 2000 e 5000 ms), OT-001, OT-002 e OT-003 passam; job `e2e` no CI. | `e2e/` |
 | 30/11/2026 | Repositório publicado no GitHub (privado) e `main` enviada. O CI não iniciou: os jobs foram bloqueados por falha de pagamento ou limite de gastos da conta, então nenhum workflow rodou ainda. | GitHub Actions (anotação do job) |
+| 30/11/2026 | Dashboard de telemetria (`/telemetry`) implementado (US-006, ADR 0007): placares e gráficos verificados no navegador (1440 e 375 px, tema claro e escuro) contra a imagem Docker, eixos corrigidos (rótulos repetidos e séries planas), 231 testes unitários do web e 13 E2E passam. | `apps/web`, `e2e/tests/telemetry.spec.ts` |
 | (a definir) | Início da implementação (Dia 1 do plano). | `[A DEFINIR: Léo]` (AD-04) |
 
 ## 3. Registro de decisões
@@ -56,6 +57,7 @@ Situação: **Vigente** (aceita e em uso), **Vigente (premissa)** (marcada como 
 | DEC-020 | 30/11/2026 | Porta publicada do painel (`web`) muda de 8080 para 8090. | A porta 8080 da máquina de desenvolvimento já estava ocupada por outro projeto; o navegador chegava a ele e não ao laboratório. | Manter 8080 e exigir que o usuário libere a porta; 8081 e 8888 (livres no momento, sem vantagem). | Execução local; `infra/docker-compose.yml`, `Makefile`, `scripts/bench.sh` | Vigente |
 | DEC-021 | 30/11/2026 | E2E-002 usa um proxy TCP de teste que corta os sockets, e não `context.setOffline`. | `setOffline` não derrubou a conexão SSE já aberta: o ticket criado durante a queda chegou ao navegador, e o teste passaria sem provar RF-003. | `context.setOffline` (reprovado empiricamente); `docker pause` da API (impede criar os tickets durante a queda). | Execução local; `docs/04` 4.4; `e2e/support/flakyProxy.ts` | Vigente (substitui a pendência de `docs/04` 4.4) |
 | DEC-022 | 30/11/2026 | Repositório criado em `leonardomalves/polling-vs-events`, com visibilidade privada. | Não houve instrução de visibilidade; privado é reversível e público não. | Criar como público. | Execução local; `gh repo create` | Vigente |
+| DEC-023 | 30/11/2026 | Dashboard de telemetria no front (`/telemetry`) lendo `/metrics` no navegador, séries no cliente, gráficos SVG próprios e limiares iguais aos de `alerts.yml`; a coleta fica fora do contador de requisições e do banco. | Ver tráfego, latência, erros e saturação sem depender do Prometheus e do Grafana, sem distorcer o experimento. | Iframe do Grafana; biblioteca de gráficos; endpoint agregado na API; consulta à API do Prometheus; métricas por SSE. | ADR 0007; US-006; pedido de 30/11/2026 | Vigente |
 
 Nenhuma decisão foi substituída até esta data.
 

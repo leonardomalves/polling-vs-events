@@ -14,6 +14,8 @@ import { parsePollingInterval, parseStrictInt } from './pollingInterval';
 export interface WebConfig {
   apiBaseUrl: string;
   pollingIntervalMs: number;
+  /** Collection interval of GET /metrics on the telemetry page (500 to 60000 ms). */
+  telemetryIntervalMs: number;
   /** 0 disables the optional resync of the events mode. */
   eventsResyncSeconds: number;
   resetJitterMs: number;
@@ -73,6 +75,14 @@ export function parseWebConfig(env: RawEnv): ParsedConfig {
   const config: WebConfig = {
     apiBaseUrl: parseBaseUrl(env['VITE_API_BASE_URL'], warnings),
     pollingIntervalMs: interval.value,
+    telemetryIntervalMs: intInRange(
+      'VITE_TELEMETRY_INTERVAL_MS',
+      env['VITE_TELEMETRY_INTERVAL_MS'],
+      2000,
+      (n) => n >= 500 && n <= 60000,
+      'an integer from 500 to 60000',
+      warnings,
+    ),
     eventsResyncSeconds: intInRange(
       'VITE_EVENTS_RESYNC_SECONDS',
       env['VITE_EVENTS_RESYNC_SECONDS'],

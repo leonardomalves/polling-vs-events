@@ -63,6 +63,7 @@ make up                   # cria o .env a partir de .env.example (valores só de
 
 | Serviço | URL |
 | --- | --- |
+| Dashboard de telemetria (placares e gráficos dos quatro sinais de ouro, lidos de `/metrics`) | http://localhost:8090/telemetry |
 | Painel, modo polling | http://localhost:8090/polling |
 | Painel, modo eventos | http://localhost:8090/events |
 | API | http://localhost:3000 (`/healthz`, `/readyz`, `/metrics`) |

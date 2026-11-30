@@ -53,6 +53,11 @@ export function RequestCounter({ counter }: RequestCounterProps) {
           <dd data-testid="request-count-write">{counts.write}</dd>
         </div>
       </dl>
+      {counts.metrics > 0 ? (
+        <p className="counter-aside" data-testid="request-count-metrics">
+          Coletas de /metrics: {counts.metrics} (fora da comparação)
+        </p>
+      ) : null}
     </section>
   );
 }

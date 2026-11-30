@@ -779,6 +779,7 @@ Dimensionamento do buffer: com 20 escritas/s e janela de 120 s o buffer guarda c
 | `VITE_EVENTS_RESYNC_SECONDS` | `0` | 0 ou 5 a 3600 | Ressincronização opcional do modo eventos; 0 desliga |
 | `VITE_RESET_JITTER_MS` | `2000` | 0 a 30000 | Atraso aleatório em `[0, valor)` antes de recarregar o snapshot após `reset` (evita tempestade de snapshots, T-15) |
 | `VITE_SNAPSHOT_LIMIT` | `100` | 1 a 500 | `limit` do snapshot inicial |
+| `VITE_TELEMETRY_INTERVAL_MS` | `2000` | 500 a 60000 | Intervalo de coleta de `/metrics` do dashboard `/telemetry`; inválido volta a 2000 com aviso no console |
 
 ### 8.3 Benchmark (`bench`)
 

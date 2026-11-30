@@ -42,7 +42,7 @@ polling-vs-events/
 │  │  ├─ index.html
 │  │  ├─ vite.config.ts
 │  │  └─ src/
-│  │     ├─ main.tsx                  # roteador: / -> /polling; /polling; /events
+│  │     ├─ main.tsx                  # roteador: / -> /telemetry; /telemetry; /polling; /events
 │  │     ├─ routes/PollingPage.tsx
 │  │     ├─ routes/EventsPage.tsx
 │  │     ├─ components/               # TicketTable, ModeBadge, ConnectionStatus, RequestCounter, NewTicketButton

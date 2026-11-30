@@ -11,7 +11,7 @@
  */
 import { useState, useSyncExternalStore } from 'react';
 
-export type RequestKind = 'snapshot' | 'poll' | 'resync' | 'stream' | 'write';
+export type RequestKind = 'snapshot' | 'poll' | 'resync' | 'stream' | 'write' | 'metrics';
 
 export interface RequestCounts {
   total: number;
@@ -20,6 +20,8 @@ export interface RequestCounts {
   resync: number;
   stream: number;
   write: number;
+  /** Scrapes of GET /metrics: tracked apart and never part of `total` (not part of the comparison). */
+  metrics: number;
 }
 
 export interface RequestCounter {
@@ -28,14 +30,23 @@ export interface RequestCounter {
   getSnapshot(): RequestCounts;
 }
 
-const ZERO: RequestCounts = { total: 0, snapshot: 0, poll: 0, resync: 0, stream: 0, write: 0 };
+const ZERO: RequestCounts = {
+  total: 0,
+  snapshot: 0,
+  poll: 0,
+  resync: 0,
+  stream: 0,
+  write: 0,
+  metrics: 0,
+};
 
 export function createRequestCounter(): RequestCounter {
   let counts: RequestCounts = ZERO;
   const listeners = new Set<() => void>();
   return {
     increment(kind) {
-      counts = { ...counts, total: counts.total + 1, [kind]: counts[kind] + 1 };
+      const total = kind === 'metrics' ? counts.total : counts.total + 1;
+      counts = { ...counts, total, [kind]: counts[kind] + 1 };
       for (const listener of [...listeners]) listener();
     },
     subscribe(listener) {

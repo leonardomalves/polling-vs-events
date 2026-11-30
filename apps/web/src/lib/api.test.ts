@@ -48,6 +48,7 @@ describe('createApi', () => {
       resync: 1,
       stream: 1,
       write: 0,
+      metrics: 0,
     });
   });
 

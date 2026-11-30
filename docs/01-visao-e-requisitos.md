@@ -109,6 +109,7 @@ IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais fora
 | RF-009 | Se o limite de conexões SSE ou o limite de buffer por cliente for excedido, então o gateway deve recusar a conexão com 503 (`Retry-After`) ou desconectar o cliente lento, sem afetar os demais. | Should | Novo |
 | RF-010 | A API deve expor `GET /healthz`, `GET /readyz` e `GET /metrics` (formato de exposição Prometheus). | Must | Novo |
 | RF-011 | O cliente deve ignorar eventos repetidos ou antigos, comparando `version` por ticket, de modo que a lista nunca duplique. | Must | Novo (do dossiê: US-002-CA-03) |
+| RF-012 | O front deve oferecer a rota `/telemetry` com placares e gráficos dos sinais de ouro (tráfego, latência, erros, saturação), a partir de `GET /metrics`, com os limiares de `infra/prometheus/alerts.yml` e alternativa acessível em tabela. | Should | Novo (pedido de 30/11/2026) |
 
 ## 8. Requisitos não funcionais
 
@@ -265,6 +266,65 @@ Funcionalidade: Proteção do gateway SSE
     E os demais clientes continuam recebendo eventos
 ```
 
+### US-006 Acompanhar a telemetria do laboratório
+
+Como avaliador técnico, quero ver em um único painel o tráfego, a latência, os erros e a saturação do sistema em tempo real, para julgar a diferença entre polling e eventos sem abrir o Grafana.
+
+```gherkin
+# language: pt
+Funcionalidade: Dashboard de telemetria (/telemetry)
+
+  Cenário: US-006-CA-01 Placares e gráficos (feliz)
+    Dado a API no ar e a página /telemetry aberta
+    Quando passam dois intervalos de coleta (VITE_TELEMETRY_INTERVAL_MS)
+    Então ao menos 10 placares mostram valor e unidade
+    E cada gráfico tem pelo menos 2 pontos
+    E o banner de saúde indica "Operacional"
+
+  Cenário: US-006-CA-02 Reflexo de uma escrita (feliz)
+    Dado /telemetry aberta
+    Quando um ticket é criado pela API
+    Então o placar de escritas/s no banco fica acima de 0 em até 2 coletas
+
+  Cenário: US-006-CA-03 API indisponível (erro)
+    Dado /telemetry aberta e a coleta de /metrics falhando
+    Então o painel mostra "sem dados há N s"
+    E os placares aparecem como "sem dados", nunca como 0
+    E o banner de saúde indica "Sem dados"
+    E, quando a API volta, o painel se recupera sozinho
+
+  Cenário: US-006-CA-04 Limiares dos alertas (limite)
+    Dado capacidade SSE ou buffer de replay acima de 90%, ou espera no pool acima de 0,
+         ou erro de publicação acima de 0
+    Então o placar correspondente muda de estado com texto e ícone, não só com cor
+    E os limiares são os mesmos de infra/prometheus/alerts.yml
+
+  Cenário: US-006-CA-05 Janela e memória (limite)
+    Dado a janela de 1, 5 ou 15 minutos selecionável
+    Então o histórico mantido no cliente nunca passa do teto de 15 minutos
+    E o reinício de um contador da API (queda a zero) não gera taxa negativa
+
+  Cenário: US-006-CA-06 Acessibilidade (permissão de uso por todos)
+    Dado qualquer gráfico do painel
+    Então tem título, descrição e alternativa em tabela
+    E o tooltip é alcançável por teclado
+    E o contraste é AA nos temas claro e escuro
+    E prefers-reduced-motion é respeitado
+
+  Cenário: US-006-CA-07 Responsivo (limite)
+    Dado viewports de 375, 768 e 1440 px
+    Então não há rolagem horizontal
+
+  Cenário: US-006-CA-08 A coleta não distorce o experimento (limite)
+    Dado /telemetry coletando /metrics
+    Então as coletas não entram no contador de requisições de /polling e /events
+    E a coleta não consulta o banco
+
+  Cenário: US-006-CA-09 Latência de entrega no cliente
+    Dado /polling ou /events aberta
+    Então o painel mostra a latência de entrega p50 e p95 e os eventos/s recebidos, medidos no navegador
+```
+
 ### Criação e alteração de tickets (suporte às histórias acima)
 
 ```gherkin
@@ -329,6 +389,7 @@ Legenda de componentes (definidos em `docs/02-arquitetura.md`): `web` (apps/web)
 | RF-007 | US-003-CA-01, CA-02, CA-03 | OT-001, OT-002 | `infra` |
 | RF-008 | US-001-CA-02, CA-03 | UT-062, UT-063, LT-002, LT-003 | `bench.orchestrator` |
 | RF-009 | US-005-CA-01, CA-02 | IT-009, IT-010, ST-006 | `api.gateway` |
+| RF-012 | US-006-CA-01 a CA-09 | UT-070 a UT-079, E2E-006 | `web.telemetry` |
 | RF-010 | (suporte a US-003) | IT-011, OT-002 | `api.rest`, `api.metrics` |
 | RF-011 | US-002-CA-03 | UT-050, UT-051, PT-001, E2E-003 | `web` |
 | RNF-001 | US-001-CA-01 | LT-004, LT-006 | `bench.*`, `api.db` |

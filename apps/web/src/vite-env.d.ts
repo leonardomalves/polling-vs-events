@@ -14,6 +14,7 @@
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
   readonly VITE_POLLING_INTERVAL_MS?: string;
+  readonly VITE_TELEMETRY_INTERVAL_MS?: string;
   readonly VITE_EVENTS_RESYNC_SECONDS?: string;
   readonly VITE_RESET_JITTER_MS?: string;
   readonly VITE_SNAPSHOT_LIMIT?: string;

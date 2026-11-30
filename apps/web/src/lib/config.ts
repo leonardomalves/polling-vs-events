@@ -20,6 +20,7 @@ export function loadConfig(env: RawEnv): WebConfig {
 export const config: WebConfig = loadConfig({
   VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
   VITE_POLLING_INTERVAL_MS: import.meta.env.VITE_POLLING_INTERVAL_MS,
+  VITE_TELEMETRY_INTERVAL_MS: import.meta.env.VITE_TELEMETRY_INTERVAL_MS,
   VITE_EVENTS_RESYNC_SECONDS: import.meta.env.VITE_EVENTS_RESYNC_SECONDS,
   VITE_RESET_JITTER_MS: import.meta.env.VITE_RESET_JITTER_MS,
   VITE_SNAPSHOT_LIMIT: import.meta.env.VITE_SNAPSHOT_LIMIT,

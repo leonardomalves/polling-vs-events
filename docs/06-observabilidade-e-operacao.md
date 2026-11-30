@@ -106,6 +106,19 @@ O JSON é versionado; edições manuais no Grafana não persistem (o *provider* 
 
 Sem dados (Prometheus recém-iniciado) os painéis exibem "No data" sem erro (US-003-CA-03).
 
+### 6.x Dashboard de telemetria do front (`/telemetry`)
+
+Além do Grafana, o painel web tem a rota `/telemetry` (US-006, RF-012, [ADR 0007](adr/0007-dashboard-de-telemetria-no-cliente.md)). Ela lê `GET /metrics` a cada `VITE_TELEMETRY_INTERVAL_MS` (padrão 2000 ms), guarda as séries só na memória do navegador (até 15 minutos) e organiza os indicadores pelos quatro sinais de ouro: tráfego, latência, erros e saturação, mais entrega de eventos e dados.
+
+- **Taxas e quantis:** taxas vêm da diferença entre duas coletas de contadores (reinício de contador não gera taxa negativa); quantis de histograma usam janela móvel de 10 s com interpolação linear.
+- **Estados:** cada placar mostra ok, atenção ou crítico com texto e ícone. Os limiares ficam em um único módulo do front (`apps/web/src/domain/thresholds.ts`) e um teste os confere contra `infra/prometheus/alerts.yml`.
+- **Atenção, a partir dos alertas:** conexões SSE acima de 90% da capacidade, buffer de replay acima de 90%, requisição esperando no pool do banco, erro de publicação no último minuto.
+- **Limiares próprios do painel (não vêm de `alerts.yml`):** respostas 5xx acima de 0,1% (atenção) e 1% (crítico); lag p95 da difusão SSE acima de 50 ms (atenção) e a partir de 200 ms (crítico); crítico também em 100% da capacidade SSE e com o Redis desconectado. São escolhas de apresentação, a calibrar com dados reais.
+- **Sem dado, não é zero:** com a coleta falhando, os placares mostram "sem dados" e o banner indica "Sem dados" (equivalente ao alerta `ApiDown` após 30 s).
+- **Fora do experimento:** as coletas de `/metrics` não entram no contador de requisições do painel nem consultam o banco, e o tráfego mostrado exclui `/metrics`, `/healthz`, `/readyz` e `/stream`.
+- **Latência de entrega no cliente:** em `/polling` e `/events` o painel mostra p50 e p95 medidos como `Date.now()` no recebimento menos `updatedAt` do ticket. Premissa: navegador e servidor usam o mesmo relógio (mesma máquina, PRE-02); com relógios diferentes o valor perde o sentido.
+- **Acessibilidade:** cada gráfico tem título, descrição e alternativa em tabela, tooltip por teclado, contraste AA nos temas claro e escuro e respeito a `prefers-reduced-motion`.
+
 ## 7. Prometheus
 
 `infra/prometheus/prometheus.yml`:

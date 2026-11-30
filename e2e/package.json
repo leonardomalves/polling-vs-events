@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "playwright test tests/events.spec.ts tests/reconnect.spec.ts tests/polling.spec.ts",
+    "test": "playwright test tests/events.spec.ts tests/reconnect.spec.ts tests/polling.spec.ts tests/telemetry.spec.ts",
     "test:ops": "playwright test tests/ops.spec.ts"
   },
   "devDependencies": {

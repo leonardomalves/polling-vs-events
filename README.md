@@ -63,6 +63,7 @@ make up                   # creates .env from .env.example (dev-only values, no 
 
 | Service | URL |
 | --- | --- |
+| Telemetry dashboard (scoreboards and charts of the four golden signals, read from `/metrics`) | http://localhost:8090/telemetry |
 | Panel, polling mode | http://localhost:8090/polling |
 | Panel, events mode | http://localhost:8090/events |
 | API | http://localhost:3000 (`/healthz`, `/readyz`, `/metrics`) |

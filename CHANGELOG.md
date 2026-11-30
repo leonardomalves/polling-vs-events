@@ -29,8 +29,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Suíte E2E com Playwright (`@pve/e2e`): E2E-001 a E2E-005, OT-001 e OT-002, proxy de falha de rede para o E2E-002 e job `e2e` no CI.
 
+- Dashboard de telemetria em `/telemetry` (US-006, ADR 0007): placares e gráficos dos sinais de ouro lidos de `/metrics`, estados com texto e ícone, tabela alternativa por gráfico, temas claro e escuro e placares de entrega medidos no cliente em `/polling` e `/events`. Variável `VITE_TELEMETRY_INTERVAL_MS`.
+
 ### Changed
 
+- A página inicial passa de `/polling` para `/telemetry`.
 - Porta publicada do painel: 8080 passa a 8090 (conflito com outro serviço local).
 
 [Unreleased]: https://github.com/leonardomalves/polling-vs-events/compare/HEAD...HEAD

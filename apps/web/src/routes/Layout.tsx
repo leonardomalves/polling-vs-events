@@ -5,7 +5,7 @@
  *
  * @project     polling-vs-events
  * @file        Layout.tsx
- * @description App shell: skip link, navigation between the two modes and the routed page.
+ * @description App shell: skip link, navigation between telemetry and the two modes and the routed page.
  *
  * Copyright (c) 2026 Leonardo Lima
  */
@@ -20,6 +20,9 @@ export function Layout() {
       <header className="site-head">
         <span className="site-title">polling-vs-events</span>
         <nav aria-label="Modos do painel">
+          <NavLink to="/telemetry" data-testid="nav-telemetry">
+            Telemetria
+          </NavLink>
           <NavLink to="/polling" data-testid="nav-polling">
             Polling
           </NavLink>

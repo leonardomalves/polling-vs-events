@@ -159,6 +159,16 @@ Fora do invariante, por ser limitação declarada: processo da API morrendo entr
 | UT-051 | `applyTicket` ignora versão menor | RF-011 |
 | UT-052 | Ordenação da lista exibida | US-002-CA-01 |
 | UT-053 | Parse do intervalo de polling (padrão 2000; inválido volta ao padrão; limites 250 e 60000) | US-004-CA-01, CA-03, RF-001 |
+| UT-070 | Parser do formato de exposição Prometheus (HELP/TYPE, rótulos com escape, `+Inf`, `NaN`, histogramas) com `/metrics` real como fixture | US-006-CA-01 |
+| UT-071 | Taxa por diferença de contadores, sem valor negativo após reinício | US-006-CA-05 |
+| UT-072 | Quantil de histograma por interpolação sobre a diferença entre duas coletas (bordas: poucos dados, `+Inf`) | US-006-CA-01 |
+| UT-073 | Buffer circular de séries com teto de 15 minutos | US-006-CA-05 |
+| UT-074 | Limiares de estado iguais aos de `alerts.yml` e saúde geral | US-006-CA-04 |
+| UT-075 | Coleta: erro, estado "sem dados" e recuperação; pausa em aba oculta | US-006-CA-03 |
+| UT-076 | Componentes: placar com texto e ícone, gráfico com N pontos, tooltip por teclado, tabela alternativa, "sem dados" nunca 0 | US-006-CA-04, CA-06 |
+| UT-077 | Latência de entrega medida no cliente (p50, p95) e eventos/s | US-006-CA-09 |
+| UT-078 | A coleta de `/metrics` não entra no contador de requisições do painel | US-006-CA-08 |
+| UT-079 | Formatação pt-BR de valores e unidades | US-006-CA-01 |
 | UT-060 | Percentil por rank mais próximo | RNF-002 |
 | UT-061 | Redução, mediana e intervalo; validade RN-008; vereditos | US-001-CA-01, CA-04, RF-004 |
 | UT-062 | `report.md` traz parâmetros, hardware, ambos os modos e execuções inválidas | US-001-CA-01, CA-03, RF-008 |
@@ -198,6 +208,7 @@ Fora do invariante, por ser limitação declarada: processo da API morrendo entr
 | E2E-003 | Evento duplicado: a lista não duplica | US-002-CA-03 |
 | E2E-004 | `/polling`: o contador de requisições cresce no ritmo do intervalo | US-004-CA-01 |
 | E2E-005 | `VITE_POLLING_INTERVAL_MS=5000` reflete-se no intervalo observado | US-004-CA-02 |
+| E2E-006 | `/telemetry`: placares com valor, gráficos, escrita refletida, tabela alternativa e troca de janela | US-006-CA-01, CA-02, CA-05, CA-06 |
 | OT-001 | Grafana sobe com datasource e dashboard "Polling vs Events" provisionados (consulta à API do Grafana) | US-003-CA-01, RF-007 |
 | OT-002 | Alvos do Prometheus (`api`, `postgres-exporter`, `redis-exporter`, `cadvisor`) em `up`; painéis sem erro | US-003-CA-02, CA-03, RF-007 |
 | OT-003 | `promtool check rules infra/prometheus/alerts.yml` sem erros | RNF-005 |

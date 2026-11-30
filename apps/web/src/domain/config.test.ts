@@ -18,6 +18,7 @@ describe('parseWebConfig', () => {
       config: {
         apiBaseUrl: 'http://localhost:3000',
         pollingIntervalMs: 2000,
+        telemetryIntervalMs: 2000,
         eventsResyncSeconds: 0,
         resetJitterMs: 2000,
         snapshotLimit: 100,
@@ -30,6 +31,7 @@ describe('parseWebConfig', () => {
     const { config, warnings } = parseWebConfig({
       VITE_API_BASE_URL: 'https://api.example.test:8443/',
       VITE_POLLING_INTERVAL_MS: '5000',
+      VITE_TELEMETRY_INTERVAL_MS: '500',
       VITE_EVENTS_RESYNC_SECONDS: '30',
       VITE_RESET_JITTER_MS: '0',
       VITE_SNAPSHOT_LIMIT: '500',
@@ -38,6 +40,7 @@ describe('parseWebConfig', () => {
     expect(config).toEqual({
       apiBaseUrl: 'https://api.example.test:8443',
       pollingIntervalMs: 5000,
+      telemetryIntervalMs: 500,
       eventsResyncSeconds: 30,
       resetJitterMs: 0,
       snapshotLimit: 500,
@@ -48,16 +51,24 @@ describe('parseWebConfig', () => {
     const { config, warnings } = parseWebConfig({
       VITE_API_BASE_URL: 'ftp://x',
       VITE_POLLING_INTERVAL_MS: '100',
+      VITE_TELEMETRY_INTERVAL_MS: '499',
       VITE_EVENTS_RESYNC_SECONDS: '4',
       VITE_RESET_JITTER_MS: '30001',
       VITE_SNAPSHOT_LIMIT: '0',
     });
     expect(config.apiBaseUrl).toBe('http://localhost:3000');
     expect(config.pollingIntervalMs).toBe(2000);
+    expect(config.telemetryIntervalMs).toBe(2000);
     expect(config.eventsResyncSeconds).toBe(0);
     expect(config.resetJitterMs).toBe(2000);
     expect(config.snapshotLimit).toBe(100);
-    expect(warnings).toHaveLength(5);
+    expect(warnings).toHaveLength(6);
+  });
+
+  it('rejects a telemetry interval above 60000', () => {
+    const { config, warnings } = parseWebConfig({ VITE_TELEMETRY_INTERVAL_MS: '60001' });
+    expect(config.telemetryIntervalMs).toBe(2000);
+    expect(warnings[0]).toContain('VITE_TELEMETRY_INTERVAL_MS');
   });
 
   it('rejects a base URL that is not a URL', () => {

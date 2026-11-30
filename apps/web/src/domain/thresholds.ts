@@ -1,0 +1,218 @@
+/**
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        thresholds.ts
+ * @description Single module with the attention/critical limits (mirroring infra/prometheus/alerts.yml and docs/06 SLOs) and the health rollup.
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+import { sumRecent, type TelemetryPoint } from './telemetry';
+
+export type Level = 'ok' | 'attention' | 'critical' | 'unknown';
+
+export interface Threshold {
+  /** Attention when the value is strictly above this. */
+  attentionAbove?: number;
+  /** Critical when the value is at or above this. */
+  criticalAtOrAbove?: number;
+  /** Where the limit comes from. */
+  source: string;
+}
+
+/**
+ * Every limit of the dashboard. Values mirror the alert rules (severity warning = attention); the
+ * critical limits are the dashboard's own, each tied to a documented objective.
+ */
+export const THRESHOLDS = {
+  /** alerts.yml SseCapacityNearLimit: sse_clients_connected / sse_max_connections > 0.9. */
+  sseCapacityPct: {
+    attentionAbove: 90,
+    criticalAtOrAbove: 100,
+    source: 'alerts.yml SseCapacityNearLimit (> 90%); at 100% new connections get 503',
+  },
+  /** alerts.yml ReplayBufferNearCapacity: sse_replay_buffer_size / sse_replay_max_events > 0.9. */
+  replayFillPct: {
+    attentionAbove: 90,
+    source: 'alerts.yml ReplayBufferNearCapacity (> 90%)',
+  },
+  /** alerts.yml DbPoolWaiting: db_pool_connections{state="waiting"} > 0. */
+  poolWaiting: { attentionAbove: 0, source: 'alerts.yml DbPoolWaiting (> 0)' },
+  /** alerts.yml PublishErrors: increase(events_published_total{result="error"}[1m]) > 0. */
+  publishErrorsLastMinute: {
+    attentionAbove: 0,
+    source: 'alerts.yml PublishErrors (increase over 1 minute > 0)',
+  },
+  /** docs/06 SLO-04: 5xx rate below 0.1%; the critical limit (1%) is a dashboard choice. */
+  httpErrorPct: {
+    attentionAbove: 0.1,
+    criticalAtOrAbove: 1,
+    source: 'docs/06 SLO-04 (< 0.1%); critical at 1% is a dashboard choice',
+  },
+  /** docs/06 SLO-01b (server lag p95 < 50 ms) and SLO-01 (delivery p95 < 200 ms), in seconds. */
+  sseLagP95Seconds: {
+    attentionAbove: 0.05,
+    criticalAtOrAbove: 0.2,
+    source: 'docs/06 SLO-01b (< 50 ms) and SLO-01 (< 200 ms)',
+  },
+  /** alerts.yml ApiDown: no scrape for 30 s; the dashboard flags it after 3 missed intervals. */
+  staleAfterIntervals: 3,
+  staleMinimumMs: 5000,
+  apiDownMs: 30_000,
+} as const;
+
+export const LEVEL_LABEL: Record<Level, string> = {
+  ok: 'Normal',
+  attention: 'Atenção',
+  critical: 'Crítico',
+  unknown: 'Sem dados',
+};
+
+export function evaluate(value: number | null, limit: Threshold): Level {
+  if (value === null || Number.isNaN(value)) return 'unknown';
+  if (limit.criticalAtOrAbove !== undefined && value >= limit.criticalAtOrAbove) return 'critical';
+  if (limit.attentionAbove !== undefined && value > limit.attentionAbove) return 'attention';
+  return 'ok';
+}
+
+/** Ids of the stat tiles (also the data-testid suffix). */
+export type StatId =
+  | 'http-rps'
+  | 'http-p50'
+  | 'http-p95'
+  | 'db-reads'
+  | 'db-writes'
+  | 'db-p95'
+  | 'events-published'
+  | 'events-received'
+  | 'events-sent'
+  | 'sse-lag-p95'
+  | 'error-rate'
+  | 'publish-errors'
+  | 'sse-dropped'
+  | 'sse-rejected'
+  | 'sse-clients'
+  | 'replay-fill'
+  | 'replay-floor'
+  | 'pool-waiting'
+  | 'cpu'
+  | 'memory'
+  | 'event-loop';
+
+/** Level of each tile that has a limit; tiles without a limit are "ok" when they have a value. */
+export function levelsFor(points: readonly TelemetryPoint[]): Record<StatId, Level> {
+  const last = points[points.length - 1];
+  const v = last?.v;
+  const plain = (x: number | null | undefined): Level =>
+    x === null || x === undefined ? 'unknown' : 'ok';
+  const errorsMinute = sumRecent(points, 'publishErrorsDelta', 60_000);
+  const dropped =
+    v === undefined
+      ? null
+      : v.droppedSlow === null && v.droppedError === null
+        ? null
+        : (v.droppedSlow ?? 0) + (v.droppedError ?? 0);
+  return {
+    'http-rps': plain(v?.httpRps),
+    'http-p50': plain(v?.httpP50),
+    'http-p95': plain(v?.httpP95),
+    'db-reads': plain(v?.dbReads),
+    'db-writes': plain(v?.dbWrites),
+    'db-p95': plain(v?.dbP95),
+    'events-published': plain(v?.eventsPublished),
+    'events-received': plain(v?.eventsReceived),
+    'events-sent': plain(v?.eventsSent),
+    'sse-lag-p95': evaluate(v?.sseLagP95 ?? null, THRESHOLDS.sseLagP95Seconds),
+    'error-rate': evaluate(v?.httpErrorPct ?? null, THRESHOLDS.httpErrorPct),
+    'publish-errors': evaluate(errorsMinute, THRESHOLDS.publishErrorsLastMinute),
+    // drops and rejections are totals since the API started: informative, flagged only when non-zero
+    'sse-dropped': dropped === null ? 'unknown' : dropped > 0 ? 'attention' : 'ok',
+    'sse-rejected':
+      v?.rejectedTotal === null || v?.rejectedTotal === undefined
+        ? 'unknown'
+        : v.rejectedTotal > 0
+          ? 'attention'
+          : 'ok',
+    'sse-clients': evaluate(v?.sseClientsPct ?? null, THRESHOLDS.sseCapacityPct),
+    'replay-fill': evaluate(v?.replayFillPct ?? null, THRESHOLDS.replayFillPct),
+    'replay-floor': plain(v?.replayFloor),
+    'pool-waiting': evaluate(v?.poolWaiting ?? null, THRESHOLDS.poolWaiting),
+    cpu: plain(v?.cpuPct),
+    memory: plain(v?.memBytes),
+    'event-loop': plain(v?.eventLoopLag),
+  };
+}
+
+export type CollectionState = 'connecting' | 'ok' | 'stale' | 'error';
+export type Health = 'ok' | 'degraded' | 'no-data';
+
+export interface HealthSummary {
+  health: Health;
+  label: string;
+  /** Short reasons, most severe first (empty when everything is normal). */
+  reasons: string[];
+}
+
+export interface HealthInput {
+  points: readonly TelemetryPoint[];
+  collection: CollectionState;
+  /** Age of the newest successful scrape in ms (null when there is none). */
+  ageMs: number | null;
+  intervalMs: number;
+}
+
+export function isFresh(ageMs: number | null, intervalMs: number): boolean {
+  if (ageMs === null) return false;
+  const limit = Math.max(THRESHOLDS.staleMinimumMs, THRESHOLDS.staleAfterIntervals * intervalMs);
+  return ageMs <= limit;
+}
+
+const STAT_NAME: Partial<Record<StatId, string>> = {
+  'sse-lag-p95': 'lag da difusão SSE',
+  'error-rate': 'taxa de erros 5xx',
+  'publish-errors': 'erros de publicação',
+  'sse-dropped': 'conexões SSE derrubadas',
+  'sse-rejected': 'conexões SSE recusadas',
+  'sse-clients': 'capacidade de conexões SSE',
+  'replay-fill': 'buffer de replay',
+  'pool-waiting': 'espera no pool do banco',
+};
+
+export function summarizeHealth(input: HealthInput): HealthSummary {
+  const { points, collection, ageMs, intervalMs } = input;
+  if (points.length === 0 || collection === 'connecting') {
+    return { health: 'no-data', label: 'Sem dados', reasons: ['Aguardando a primeira coleta.'] };
+  }
+  if (collection === 'error' || collection === 'stale' || !isFresh(ageMs, intervalMs)) {
+    const down = ageMs !== null && ageMs >= THRESHOLDS.apiDownMs;
+    return {
+      health: 'no-data',
+      label: 'Sem dados',
+      reasons: [
+        down
+          ? 'API sem coleta há mais de 30 s (alerta ApiDown).'
+          : 'A última coleta falhou ou está atrasada.',
+      ],
+    };
+  }
+  const reasons: string[] = [];
+  const levels = levelsFor(points);
+  const ordered = (Object.keys(levels) as StatId[]).sort(
+    (a, b) => Number(levels[b] === 'critical') - Number(levels[a] === 'critical'),
+  );
+  for (const id of ordered) {
+    const name = STAT_NAME[id];
+    const level = levels[id];
+    if (name !== undefined && (level === 'attention' || level === 'critical')) {
+      reasons.push(`${name}: ${LEVEL_LABEL[level].toLowerCase()}.`);
+    }
+  }
+  const last = points[points.length - 1];
+  if (last?.v.subscriberUp === 0) {
+    reasons.unshift('Assinatura do Redis desconectada: eventos podem não chegar.');
+  }
+  if (reasons.length > 0) return { health: 'degraded', label: 'Degradado', reasons };
+  return { health: 'ok', label: 'Operacional', reasons: [] };
+}
