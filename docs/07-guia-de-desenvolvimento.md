@@ -70,12 +70,12 @@ polling-vs-events/
 │   │   └── test/                unit/, integration/, contract/, fixtures/, helpers/
 │   └── web/                     @pve/web: React 19 + Vite 8, imagem nginx
 │       ├── src/
-│       │   ├── app/             Layout, router (rotas sob demanda)
+│       │   ├── app/             Layout, router (rotas sob demanda), SessionProvider (coleta e carga acima das rotas), LoadIndicator
 │       │   ├── features/        compare/, telemetry/, tickets/, demo-load/
 │       │   ├── ui/              tokens.css, primitivas, padrões (sem dependência de dados)
 │       │   ├── charts/          LineChart, BarChart, Gauge, Sparkline (SVG próprio)
 │       │   ├── domain/          Regras puras (ticketStore, prometheus, telemetry, thresholds, demoLoad...)
-│       │   └── lib/             Hooks e clientes de I/O (api, useTicketsEvents, useTelemetry...)
+│       │   └── lib/             Hooks e clientes de I/O (api, useTicketsEvents, useTelemetry, session.ts: contextos da sessão...)
 │       ├── scripts/             check-bundle-size.mjs, sync-benchmark-reference.mjs
 │       ├── public/theme-init.js Tema antes da primeira pintura (script externo, por causa da CSP)
 │       └── nginx.conf           CSP sem unsafe-inline e cabeçalhos de segurança
@@ -295,6 +295,10 @@ Notas: o script **escreve tickets reais** no laboratório local (títulos "Carga
 
 Crie a pasta em `features/<nome>/` com um hook de dados em `lib/`, um **view-model puro** (`<nome>View.ts`, testado) e componentes que só montam `ui/` e `charts/`. Registre a rota em `app/router.tsx` com `React.lazy`. Acrescente a rota a `e2e/support/layout.ts` (ela entra nos testes de layout e de acessibilidade) e verifique o orçamento de bundle.
 
+**Estado de sessão x estado de página.** O que deve sobreviver à troca de rota (a coleta de telemetria, a execução da carga e as preferências de visualização) vive no `SessionProvider` (`app/SessionProvider.tsx`) e chega às telas pelos contextos de `lib/session.ts`; não crie outra coleta por página. Os feeds de `/polling`, `/events` e `/comparacao` ficam por página, por desenho: medem "enquanto o painel está aberto". Nada é gravado em `localStorage` ou `sessionStorage` (só a preferência de tema); F5 limpa o histórico (ADR 0013).
+
+**Novo indicador de estado.** Contador acumulado vira estado pelo **aumento em janela recente** (`sumRecent`, 60 s); gauge, pelo valor instantâneo; nunca use o total acumulado desde o início da API como estado (RN-012, `domain/telemetry.ts` e `domain/thresholds.ts`).
+
 ## 11. Definição de pronto e release
 
 - **Pronto:** lint, typecheck e testes passam; cobertura do domínio acima do limiar; documentação e `CHANGELOG.md` atualizados; ADR e histórico se houve decisão; nenhum segredo nem número escrito à mão; resultado novo de benchmark anexa o relatório gerado.
@@ -311,7 +315,7 @@ Problemas reais que apareceram durante o desenvolvimento.
 | `k6` diz `couldn't be found on local disk` com um caminho `C:/Program Files/Git/...` | O Git Bash converteu `/scripts/...` | Prefixe com `MSYS_NO_PATHCONV=1` (seção 5) ou use PowerShell. |
 | Contêiner some ou a API é morta no meio do teste de carga; `bench` com muitas execuções inválidas | Pouca memória na VM do Docker. A referência rodou com 3,8 GiB visíveis; 1.000 streams e o k6 competem com Postgres, Prometheus e Grafana. | No Docker Desktop (WSL2), aumente a memória (Settings > Resources, ou `memory=` em `%UserProfile%\.wslconfig` e `wsl --shutdown`). Reduza `CLIENTS`. Veja também RB-06 em `06`. |
 | Painel "Container CPU" do Grafana vazio | No Docker Desktop (WSL2) o cAdvisor não expõe o rótulo `name` dos contêineres | Esperado; a CPU do relatório vem do `docker stats` e a da tela vem de `/metrics` (documento 06, seção 3). |
-| `/telemetry` sem dados ou "desatualizado" | API sem `/metrics`, aba oculta, coleta pausada, CORS ou CSP | RB-10 em `06`. |
+| `/telemetry` sem dados ou "desatualizado" | API sem `/metrics`, coleta pausada, página recarregada (F5 limpa o histórico), CORS ou CSP | RB-10 em `06`. |
 | `k6-compare` sem tabela ou com "Rodada válida: não" | Parâmetro fora da faixa, máquina saturada, permissão em `results/k6` | RB-09 em `06`. |
 | `Permission denied` ao gravar `results/k6` (Linux) | O contêiner do k6 roda como `K6_UID:K6_GID` (1000:1000) | `K6_UID=$(id -u) K6_GID=$(id -g) docker compose run --rm k6-compare`. |
 | `scripts/bench.sh` ou `k6/compare.sh` falham com `\r` ou `bad interpreter` | Fim de linha CRLF depois de um clone com `autocrlf` | O `.gitattributes` força LF; rode `git config core.autocrlf false` e clone de novo (ou `git add --renormalize .`). |

@@ -4,7 +4,7 @@ Cada ADR segue o formato: **Status, Contexto, Decisão, Alternativas considerada
 Uma decisão vigente só é contrariada por um novo ADR que a substitua; o antigo passa a **Substituída por ADR NNNN** e a linha correspondente em
 [`../governance/HISTORICO-E-DECISOES.md`](../governance/HISTORICO-E-DECISOES.md) é atualizada no mesmo commit.
 
-Todos os doze ADRs estão **Aceitos** em 30/11/2026. Nenhum foi substituído; o 0009 teve a decisão revista no mesmo dia, antes de qualquer código (ver o histórico dele).
+Todos os treze ADRs estão **Aceitos** em 30/11/2026. Nenhum foi substituído (os ADRs 0007 e 0011 foram revistos no próprio texto em 30/11/2026, por causa do ADR 0013); o 0009 teve a decisão revista no mesmo dia, antes de qualquer código (ver o histórico dele).
 
 ## Índice
 
@@ -22,6 +22,7 @@ Todos os doze ADRs estão **Aceitos** em 30/11/2026. Nenhum foi substituído; o 
 | [0010](0010-execucao-por-qualquer-pessoa-compose-na-raiz.md) | Execução por qualquer pessoa: `compose.yaml` na raiz, sem `make` e sem `.env` | Aceita | Pedido de 30/11/2026 (RF-017) |
 | [0011](0011-carga-de-demonstracao-no-navegador.md) | Carga de demonstração no navegador | Aceita | Pedido de 30/11/2026 (US-008) |
 | [0012](0012-rotulo-kind-nas-metricas.md) | Rótulo `kind` nas métricas | Aceita | ADR 0008 (RF-014) |
+| [0013](0013-estado-de-sessao-no-shell.md) | Estado de sessão no shell: telemetria e carga sobrevivem à navegação | Aceita | Defeito relatado pelo dono em 30/11/2026 (US-008) |
 
 
 ## Relações entre ADRs
@@ -38,6 +39,9 @@ flowchart LR
   A8 --> A12
   A8 --> A11["0011 carga de demonstração"]
   A7 --> A11
+  A11 --> A13["0013 estado de sessão no shell"]
+  A7 --> A13
+  A8 --> A13
   A9 --> A10["0010 compose na raiz"]
   A12 --> A9
   A9 -. "descarta o serviço; mantém a carga no navegador" .-> A11
@@ -52,11 +56,12 @@ flowchart LR
 - 0007, 0008 e 0012: a telemetria e a comparação leem `/metrics`; o `kind` (0012, decidido junto do redesign do 0008) permite ver custo por tipo de requisição sem inferência.
 - 0008 e 0011: o controle de carga mora no cabeçalho das telas do redesign e herda a CSP rígida, os tokens e a regra de primeira dobra.
 - 0009 e 0011: o 0009 descarta o serviço que executaria o k6 a pedido do navegador; o 0011 mantém a única carga gerada pelo navegador, com teto de pedido de 2.500 escritas/s limitado no cliente (o navegador atinge cerca de 1.050 a 1.100/s).
+- 0007, 0011 e 0013: a coleta de telemetria e a execução da carga passam a viver na sessão do shell (0013), o que revisa a pausa em aba oculta do 0007 e a parada ao ocultar a aba do 0011.
 - 0009 e 0010: o k6 só é "executável por qualquer pessoa" porque o Compose da raiz (0010) sobe tudo sem `make` e sem `.env`.
 
 ## Como propor um novo ADR
 
-1. Copie a estrutura de um ADR existente; numere em sequência (próximo: **0013**).
+1. Copie a estrutura de um ADR existente; numere em sequência (próximo: **0014**).
 2. Preencha ao menos duas alternativas reais com o motivo do descarte e as consequências negativas.
 3. Adicione a linha neste índice e na tabela de decisões do histórico (uma nova `DEC-NNN`, com data, motivo, alternativas e fonte).
 4. Se substituir outro ADR, marque o antigo como "Substituída por ADR NNNN" e a decisão antiga como **Substituída** no histórico.

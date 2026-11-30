@@ -187,6 +187,7 @@ flowchart TB
 
   subgraph app_l["app/ : casca e rotas (carregamento sob demanda)"]
     layout["Layout.tsx, router.tsx<br/>/comparacao, /polling, /events, /telemetry"]:::layer
+    session["SessionProvider.tsx, LoadIndicator.tsx<br/>uma coleta de telemetria e uma carga, acima das rotas"]:::layer
   end
 
   subgraph features_l["features/ : uma pasta por tela ou capacidade"]
@@ -201,7 +202,7 @@ flowchart TB
   end
 
   subgraph lib_l["lib/ : dados e I/O do navegador"]
-    hooks["useTicketsPolling, useTicketsEvents, useTelemetry,<br/>useDemoLoad, useDeliveryStats, requestCounter, api"]:::layer
+    hooks["useTicketsPolling, useTicketsEvents, useTelemetry,<br/>useDemoLoad, session (contextos), useDeliveryStats, requestCounter, api"]:::layer
   end
 
   subgraph ui_l["ui/ : tokens, primitivas, padrões"]
@@ -209,7 +210,7 @@ flowchart TB
   end
 
   subgraph domain_l["domain/ : regras puras, sem I/O e sem React"]
-    domain["ticketStore, resetPolicy, prometheus, histogram,<br/>telemetry, thresholds, delivery, demoLoad, chartMath"]:::pure
+    domain["ticketStore, resetPolicy, prometheus, histogram,<br/>telemetry, telemetryPrefs, thresholds, delivery, demoLoad, chartMath"]:::pure
   end
 
   layout --> compare
@@ -217,6 +218,11 @@ flowchart TB
   layout --> tickets
   layout --> ui
   layout --> hooks
+  layout --> session
+  session --> hooks
+  session --> domain
+  telemetry -. "lê o contexto" .-> session
+  demo_load -. "lê o contexto" .-> session
   compare --> tickets
   compare --> demo_load
   telemetry --> demo_load
@@ -231,10 +237,10 @@ flowchart TB
 
 | Camada | O que contém | O que o ESLint ou o build impõe |
 | --- | --- | --- |
-| `app/` | `Layout` (navegação, indicador da API, tema, rodapé "um sistema KREV") e `router` com `React.lazy` por rota. `/` redireciona para `/comparacao`. | Rotas carregadas sob demanda; orçamento de bundle no build. |
+| `app/` | `Layout` (navegação, indicador da API, tema, rodapé "um sistema KREV"), `router` com `React.lazy` por rota (`/` redireciona para `/comparacao`) e `SessionProvider`, montado no `Layout` **acima do `Outlet`**: ele é dono de **uma** coleta de telemetria e de **uma** execução da carga de demonstração, expostas por contextos (`lib/session.ts`); `LoadIndicator` é o indicador global de carga do cabeçalho (ADR 0013). | Rotas carregadas sob demanda; orçamento de bundle no build. |
 | `features/` | Cada tela é um hook de dados (`lib/`), um **view-model puro** (`*View.ts`, testado e coberto) e padrões visuais. `compare` reutiliza `tickets` e `demo-load`. | Cobertura medida nos `*View.ts`. |
 | `charts/` | Gráficos em SVG próprio (ADR 0007): título, descrição, tabela alternativa, tooltip por teclado, respeito a `prefers-reduced-motion`. | Sem biblioteca de gráficos. |
-| `lib/` | Hooks e clientes de I/O: `api.ts` (fetch com `x-pve-kind: resync` só no resync), `useTicketsEvents` (EventSource, `reset` com jitter e limitador de laço), `useTicketsPolling`, `useTelemetry`, `useDemoLoad`. | Só importa `domain/`. |
+| `lib/` | Hooks e clientes de I/O: `api.ts` (fetch com `x-pve-kind: resync` só no resync), `useTicketsEvents` (EventSource, `reset` com jitter e limitador de laço), `useTicketsPolling`, `useTelemetry`, `useDemoLoad`, e `session.ts` (os contextos da sessão: telemetria com preferências, carga com escolha do usuário). | Só importa `domain/`. |
 | `ui/` | Tokens de design (`@layer reset, tokens, base, primitives, components, charts`), CSS Modules, primitivas e padrões. Não conhece dados. | Regra de ESLint: `ui` não importa `lib`, `features`, `domain`, `charts` nem `app` (ADR 0008). |
 | `domain/` | Regras puras: aplicação idempotente por `version`, política de `reset` e de retry, parser do formato Prometheus, histogramas e quantis, derivação de séries, limiares, estatística de entrega, ritmo da carga. | ESLint barra `pg`, `ioredis`, `fastify`, `undici`, `node:fs`, `node:net` e `react`. |
 
@@ -422,44 +428,46 @@ sequenceDiagram
 
 ### 7.6 Carga de demonstração
 
-**Figura 7.6. Carga de demonstração ([ADR 0011](adr/0011-carga-de-demonstracao-no-navegador.md)).** O botão "Gerar carga" roda no navegador, escreve na mesma API pública e nunca começa sozinho. O teto (de pedido: 2.500 escritas/s, 100.000 escritas e 60 s por execução) é do cliente porque a API não tem limite de taxa; o navegador envia no máximo cerca de 1.050 a 1.100 escritas/s e a tela mostra o pedido e o efetivo. Essas escritas não entram nos contadores dos painéis.
+**Figura 7.6. Carga de demonstração ([ADR 0011](adr/0011-carga-de-demonstracao-no-navegador.md)).** O botão "Gerar carga" roda no navegador, escreve na mesma API pública e nunca começa sozinho. A execução pertence à **sessão** (`SessionProvider`, ADR 0013), não à página: ela sobrevive à troca de rota e à aba oculta do navegador, o indicador do cabeçalho mostra o andamento em todas as rotas e o Parar do cabeçalho a encerra de qualquer uma. O teto (de pedido: 2.500 escritas/s, 100.000 escritas e 60 s por execução) é do cliente porque a API não tem limite de taxa; o navegador envia no máximo cerca de 1.050 a 1.100 escritas/s e a tela mostra o pedido e o efetivo. Essas escritas não entram nos contadores dos painéis.
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant U as Pessoa
-  participant D as DemoLoadControl + useDemoLoad
+  participant D as SessionProvider + useDemoLoad
   participant L as domain/demoLoad
   participant A as api
-  participant T as Telas (/comparacao, /telemetry)
+  participant T as Telas (/comparacao, /telemetry) e indicador do cabeçalho
 
   U->>D: escolhe Leve 2/s, Normal 5/s, Alta 15/s ou Personalizado (1 a 2.500) e clica em Iniciar
   D->>L: createDemoLoad(taxa)
-  loop a cada 50 ms, até 60 s
+  loop a cada 25 ms, até 60 s ou 100.000 escritas
     D->>L: next(requisições em voo)
     L-->>D: escritas devidas (70% POST, 30% PATCH), descarta e conta as que passariam de 64 em voo
     D->>A: POST /tickets ou PATCH /tickets/:id
     A-->>D: 201 ou 200
     D->>L: report(resultado, id criado)
   end
-  Note over D,L: para por pedido, após 60 s, após 3 erros seguidos (5xx ou rede) ou ao ocultar a aba
+  Note over U,T: a pessoa navega para outra rota: a execução continua e o indicador do cabeçalho mostra "pedido X/s · efetivo Y/s · N s restantes"
+  Note over D,L: aba do navegador oculta: a carga e a coleta continuam, o temporizador estrangulado é recuperado (até 60 s de atraso, limitado aos slots livres em voo) e a coleta roda ao voltar
+  Note over D,L: para por pedido (Parar, em qualquer rota), após 60 s, ao atingir 100.000 escritas ou após 3 erros seguidos (5xx ou rede)
   A-->>T: eventos SSE e /metrics refletem as escritas reais
   D-->>U: resumo: escritas enviadas, com erro e descartadas por lentidão
 ```
 
 ### 7.7 Coleta de telemetria
 
-**Figura 7.7. De `/metrics` às séries no cliente (ADR 0007).** O navegador lê o texto de exposição do Prometheus, deriva taxas da diferença entre duas coletas e quantis da diferença entre histogramas, e guarda 15 minutos em um buffer circular. Nada disso toca o banco.
+**Figura 7.7. De `/metrics` às séries no cliente (ADR 0007).** O navegador lê o texto de exposição do Prometheus, deriva taxas da diferença entre duas coletas e quantis da diferença entre histogramas, e guarda 15 minutos em um buffer circular. Nada disso toca o banco. A coleta é **única e contínua**, vive no `SessionProvider` desde a primeira renderização do shell e não reinicia ao trocar de rota (a janela, o eixo, a pausa e a aba de detalhes também vivem na sessão); só um recarregamento da página (F5) limpa o histórico, que existe apenas em memória.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant P as TelemetryPage
-  participant H as useTelemetry
+  participant P as TelemetryPage (e o resto do app)
+  participant H as SessionProvider + useTelemetry
   participant A as api (GET /metrics)
   participant D as domain (prometheus, telemetry, thresholds)
 
-  loop a cada VITE_TELEMETRY_INTERVAL_MS (padrão 2000 ms), com a aba visível
+  loop a cada VITE_TELEMETRY_INTERVAL_MS (padrão 2000 ms), em todas as rotas, com a aba visível ou oculta
     H->>A: GET /metrics (accept text/plain, no-store)
     A-->>H: texto de exposição (prom-client)
     H->>D: parseExposition(texto)
@@ -681,7 +689,7 @@ O gatilho garante o invariante "toda alteração incrementa `version` e renova `
 | Reprodutibilidade | Só Docker | Compose com versões fixadas, harness e k6 em contêiner, relatório com hardware e parâmetros. |
 | Segurança | Superfície mínima | Portas em `127.0.0.1`, papéis de banco separados, validação de entrada, limite de corpo, CORS restrito, CSP sem `unsafe-inline`, k6 sem privilégios. |
 | Acessibilidade | Sem violação séria ou crítica no axe | Tema claro e escuro, teclado, tabela alternativa por gráfico, `prefers-reduced-motion`. |
-| Desempenho do front | Bundle inicial até 130 kB (JS) e 8 kB (CSS) gzip | Rotas sob demanda; orçamento imposto no build; medido: 106,2 kB e 5,4 kB. |
+| Desempenho do front | Bundle inicial até 130 kB (JS) e 8 kB (CSS) gzip | Rotas sob demanda; orçamento imposto no build; medido: 114,75 kB e 5,61 kB. |
 | Manutenibilidade | Troca de componente isolada | Interfaces `EventPublisher` e `ReplayStore` no domínio; SQL concentrado em `ticketsRepo.ts`. |
 
 ## 12. Restrições

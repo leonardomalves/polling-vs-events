@@ -3,7 +3,8 @@
 - **Status:** Aceita (30/11/2026)
 - **Data:** 30/11/2026
 - **Autor:** Leonardo Lima
-- **Relacionada a:** RF-010, RF-012, US-006, RNF-005; ADR 0005
+- **Relacionada a:** RF-010, RF-012, US-006, RNF-005; ADR 0005, ADR 0013
+- **Revisada em 30/11/2026:** a coleta passou a ser única e contínua em todas as rotas (ADR 0013), e os estados de contador passaram a usar o aumento em janela recente (ver Decisão, itens 7 e 8)
 
 ## Contexto
 
@@ -19,6 +20,8 @@ Restrições: o front tem CSP restritiva (sem `unsafe-inline` em scripts), o dom
 4. **Gráficos em SVG próprio**, sem biblioteca de gráficos: controle total de acessibilidade (título, descrição, tabela alternativa, tooltip por teclado), compatível com a CSP e sem dependência nova no pacote de produção.
 5. **A coleta fica fora da comparação:** as requisições de `/metrics` não entram no contador de requisições do painel, não consultam o banco e são excluídas do tráfego mostrado (`/metrics`, `/healthz`, `/readyz` e `/stream`).
 6. **Entrega medida no cliente:** em `/polling` e `/events` o navegador mede a latência de entrega (`Date.now()` no recebimento menos `updatedAt` do ticket), com a premissa de relógio único (mesma máquina, PRE-02).
+7. **Coleta única e contínua (revisão de 30/11/2026, ADR 0013):** a coleta de `/metrics` vive no `SessionProvider`, acima das rotas, e roda continuamente em todas elas, com a aba visível ou oculta; trocar de rota não zera o histórico (que existe só em memória: F5 o limpa) e há coleta imediata ao voltar a aba. Continua barata, fora do banco e fora dos contadores dos painéis. Isso **substitui** a pausa automática em aba oculta e a coleta por página do desenho original.
+8. **Estado por janela, não por total acumulado (revisão de 30/11/2026):** contador acumulado vira estado pelo aumento nos últimos 60 s, e gauge pelo valor instantâneo (RN-012). Antes, "conexões derrubadas" e "recusadas (503)" usavam o total desde o início da API, e uma única derrubada deixava o painel "Degradado" para sempre. Agora `droppedDelta` e `rejectedDelta` (seguros contra reinício do contador) e `sumRecent(60 s) > 0` decidem o estado (limiares de apresentação, sem regra em `alerts.yml`); `shutdown` fica fora; os totais "desde o início da API" são só informativos.
 
 ## Alternativas consideradas
 
@@ -41,7 +44,7 @@ Restrições: o front tem CSP restritiva (sem `unsafe-inline` em scripts), o dom
 **Negativas e riscos**
 
 - O histórico existe só enquanto a página está aberta (15 minutos no máximo, nada persistido); a análise longa continua no Grafana.
-- Cada aba aberta faz uma coleta de `/metrics` a cada 2 s: carga pequena, mas não nula, e fora do banco. Há pausa automática em aba oculta.
+- Cada aba aberta faz uma coleta de `/metrics` a cada 2 s em **todas** as rotas e também com a aba oculta (revisão de 30/11/2026): carga pequena, mas não nula, e fora do banco. O navegador pode estrangular o temporizador em segundo plano; as taxas vêm de diferenças de contadores, então seguem corretas.
 - O navegador precisa de CORS em `/metrics` para a origem do painel (a API já usa `CORS_ORIGINS` globalmente).
 - A latência de entrega medida no cliente assume relógio único; em máquinas diferentes ela inclui o desvio entre relógios.
 

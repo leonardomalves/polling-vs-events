@@ -95,7 +95,7 @@ The three paths differ in rigor. Pick by what you want to know.
 
 | Path | Command | Rigor | Use it for |
 | --- | --- | --- | --- |
-| 1. **Button** | "Gerar carga" on `/comparacao` or `/telemetry` | Demonstration | Watching the effect live. Rate 2/s, 5/s, 15/s or a custom request from 1 to 2,500 writes/s (a request ceiling, not a promise: the browser measured about 1,050 to 1,100/s), up to 60 s and 100,000 writes, starts only when you ask. The screen shows "requested X/s, effective Y/s". |
+| 1. **Button** | "Gerar carga" on `/comparacao` or `/telemetry` | Demonstration | Watching the effect live. Rate 2/s, 5/s, 15/s or a custom request from 1 to 2,500 writes/s (a request ceiling, not a promise: the browser measured about 1,050 to 1,100/s), up to 60 s and 100,000 writes, starts only when you ask. The screen shows "requested X/s, effective Y/s". The telemetry history and the run survive a change of screen and a hidden tab (a header indicator with a Stop button shows the run on every route); reloading the page (F5) clears the history. |
 | 2. **k6 by command line** | `docker compose run --rm k6-compare` | Indicative, 1 repetition | The same test in both modes and a side-by-side table in about 1.5 minutes. |
 | 3. **`make bench`** | `make bench` | Reference | Alternating repetitions, validity rules, verdict, hardware in the report. |
 
@@ -217,7 +217,7 @@ Full set of diagrams (C4 context, containers, components, deployment, reconnecti
 | **CSP without `unsafe-inline`**, design tokens, self-hosted fonts (Inter, IBM Plex Mono) | Scripts, styles and fonts only from the same origin; the build gate fails on an inline script or a style attribute in the HTML | [`nginx.conf`](apps/web/nginx.conf), [ADR 0008](docs/adr/0008-redesign-do-painel-tokens-e-css-modules.md) |
 | **Pure domain, I/O barred by ESLint** | `domain/` cannot import `pg`, `ioredis`, `fastify` or `react`; the UI layer cannot import data layers | [`eslint.config.js`](eslint.config.js) |
 | **Accessibility checked, not claimed** | axe with no serious or critical violation on every route and tab in both themes, keyboard operation, a table alternative per chart | [`a11y.spec.ts`](e2e/tests/a11y.spec.ts) |
-| **Bundle budget** | Initial JS up to 130 kB gzip and CSS up to 8 kB gzip, enforced by the build (now 106.2 kB and 5.4 kB) | [`check-bundle-size.mjs`](apps/web/scripts/check-bundle-size.mjs) |
+| **Bundle budget** | Initial JS up to 130 kB gzip and CSS up to 8 kB gzip, enforced by the build (now 114.7 kB and 5.6 kB) | [`check-bundle-size.mjs`](apps/web/scripts/check-bundle-size.mjs) |
 | **E2E layout test: no scrolling** | Every screen fits 1440x900 and 1920x1080 in light and dark | [`layout.spec.ts`](e2e/tests/layout.spec.ts) |
 | **Honest benchmark** | Alternating repetitions, validity rules, verdict `INCONCLUSIVE` is never `PASS`, API CPU printed next to database CPU | [ADR 0005](docs/adr/0005-metodologia-do-benchmark.md), [`bench/`](bench) |
 
@@ -228,14 +228,14 @@ Counts from a local run on 30/11/2026 (the GitHub Actions workflows are written 
 | Layer | Result | Command |
 | --- | --- | --- |
 | API unit | 111 tests, 8 files; domain coverage 93.7% statements, 95.3% lines | `pnpm --filter @pve/api run test:unit` |
-| Web unit | 436 tests, 36 files; domain and view models 99.7% of lines | `pnpm --filter @pve/web run test:unit` |
+| Web unit | 482 tests, 39 files; domain and view models 99.7% of lines | `pnpm --filter @pve/web run test:unit` |
 | Bench unit | 97 tests, 7 files; statistics and report 100% of lines | `pnpm --filter @pve/bench run test:unit` |
 | API integration (real Postgres and Redis through Testcontainers) | 76 tests, 6 files | `pnpm --filter @pve/api run test:integration` |
 | Bench integration (harness, chaos scenarios against a simulated API) | 27 passed, 1 skipped, 4 files | `pnpm --filter @pve/bench run test:integration` |
 | API contract (OpenAPI) | 10 tests; Redocly lint valid | `pnpm exec redocly lint apps/api/openapi.yaml` and `pnpm --filter @pve/api run test:contract` |
 | k6 comparison logic | 14 tests | `node --test k6/test` |
-| End to end (Playwright, real stack) | 115 tests in 9 files, all passed in two consecutive runs; 2 more in `test:ops` (Grafana provisioning, Prometheus targets) | `pnpm --filter @pve/e2e run test` (stack running; `E2E_CHANNEL=chrome` to use an installed Chrome) |
-| Web bundle | initial JS 106.2 kB, CSS 5.4 kB gzip (budget 130 kB and 8 kB) | `pnpm --filter @pve/web build` |
+| End to end (Playwright, real stack) | 130 tests in 10 files, all passed in two consecutive runs; 2 more in `test:ops` (Grafana provisioning, Prometheus targets) | `pnpm --filter @pve/e2e run test` (stack running; `E2E_CHANNEL=chrome` to use an installed Chrome) |
+| Web bundle | initial JS 114.7 kB, CSS 5.6 kB gzip (budget 130 kB and 8 kB) | `pnpm --filter @pve/web build` |
 | Types and lint | `tsc --noEmit` in 4 packages; ESLint and Prettier | `pnpm -r run typecheck` and `pnpm run lint` |
 
 ## Repository map

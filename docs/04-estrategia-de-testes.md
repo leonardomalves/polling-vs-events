@@ -19,20 +19,20 @@ Contagens obtidas em 30/11/2026 na máquina do autor (Windows, Docker Desktop), 
 
 | Camada | Comando | Resultado |
 | --- | --- | --- |
-| Unitários e de propriedade | `pnpm -r run test:unit` (com cobertura) | **644 testes** em 51 arquivos: API 111 (8 arquivos), web 436 (36), bench 97 (7); todos passam |
+| Unitários e de propriedade | `pnpm -r run test:unit` (com cobertura) | **690 testes** em 54 arquivos: API 111 (8 arquivos), web 482 (39), bench 97 (7); todos passam |
 | Integração da API | `pnpm --filter @pve/api run test:integration` (Testcontainers) | **76 testes** em 6 arquivos; passam |
 | Integração do bench | `pnpm --filter @pve/bench run test:integration` (API e Docker simulados) | **28 testes** em 4 arquivos; 27 passam e 1 é ignorado (no arquivo `docker.test.ts`) |
 | Contrato | `pnpm --filter @pve/api run test:contract` e `pnpm exec redocly lint apps/api/openapi.yaml` | **10 testes** passam; o lint declara o OpenAPI válido, com 4 avisos |
 | k6 (lógica pura) | `node --test k6/test` (ou `make test-k6`) | **14 testes**, 14 passam |
-| E2E e operacionais | `pnpm --filter @pve/e2e exec playwright test --list` | **121 testes** em 11 arquivos: 115 no script `test`, 2 no `test:ops` e 4 do `screenshots.spec.ts`, que não faz parte do script `test` (ver a seção 5.4) |
+| E2E e operacionais | `pnpm --filter @pve/e2e exec playwright test --list` | **136 testes** em 12 arquivos: 130 no script `test`, 2 no `test:ops` e 4 do `screenshots.spec.ts`, que não faz parte do script `test` (ver a seção 5.4) |
 | Lint | `pnpm run lint` (ESLint e Prettier `--check`) | Sem violações |
 | Typecheck | `pnpm -r run typecheck` | Sem erros nos quatro pacotes |
-| Build e portão de bundle | `pnpm --filter @pve/web run build` | JavaScript inicial 106,17 kB gzip (orçamento 130 kB), CSS inicial 5,38 kB gzip (orçamento 8 kB) |
+| Build e portão de bundle | `pnpm --filter @pve/web run build` | JavaScript inicial 114,75 kB gzip (orçamento 130 kB), CSS inicial 5,61 kB gzip (orçamento 8 kB) |
 | Compose | `docker compose --env-file <arquivo vazio> config --quiet` na raiz | Configuração válida sem nenhuma variável definida; serviços do perfil `tools`: `k6` e `k6-compare` |
 
-Total declarado: 889 testes automatizados (644 + 76 + 28 + 10 + 14 + 117), sem contar os 4 do `screenshots.spec.ts`, que só geram as capturas de `docs/img/`. Os E2E foram executados em 30/11/2026 contra a stack real: os 115 do script `test` passaram duas vezes seguidas e os 2 de `test:ops` também. A reexecução no CI do GitHub e a final antes da `v0.1.0` ficam em `[A DEFINIR: Léo]` (AD-18).
+Total declarado: 950 testes automatizados (690 + 76 + 28 + 10 + 14 + 132), sem contar os 4 do `screenshots.spec.ts`, que só geram as capturas de `docs/img/`. Os E2E foram executados em 30/11/2026 contra a stack real: os 130 do script `test` passaram duas vezes seguidas e os 2 de `test:ops` também. A reexecução no CI do GitHub e a final antes da `v0.1.0` ficam em `[A DEFINIR: Léo]` (AD-18).
 
-Contagem por arquivo de E2E (`--list`): `a11y.spec.ts` 19, `layout.spec.ts` 31, `telemetry.spec.ts` 8, `compare.spec.ts` 5, `demoLoad.spec.ts` 11, `events.spec.ts` 2, `polling.spec.ts` 1, `reconnect.spec.ts` 1, `textFit.spec.ts` 37, `ops.spec.ts` 2 e `screenshots.spec.ts` 4. O arquivo `screenshots.spec.ts` gera as capturas de `docs/img/` e não faz parte do script `test` nem dos portões.
+Contagem por arquivo de E2E (`--list`): `a11y.spec.ts` 19, `layout.spec.ts` 35, `telemetry.spec.ts` 9, `persistence.spec.ts` 6, `compare.spec.ts` 5, `demoLoad.spec.ts` 11, `events.spec.ts` 2, `polling.spec.ts` 1, `reconnect.spec.ts` 1, `textFit.spec.ts` 41, `ops.spec.ts` 2 e `screenshots.spec.ts` 4. O arquivo `screenshots.spec.ts` gera as capturas de `docs/img/` e não faz parte do script `test` nem dos portões.
 
 Não executados nesta revisão (registrar quando forem): `make bench` completo (a referência é `results/example-report.md`), `make chaos` contra a stack real, `CLIENTS=5000 make bench` (LT-003), execução do CI no GitHub (AD-18).
 
@@ -40,12 +40,12 @@ Não executados nesta revisão (registrar quando forem): `make bench` completo (
 
 | Nível | Prefixo | Ferramenta | Escopo | Contagem real (parcela do total) | Onde roda |
 | --- | --- | --- | --- | --- | --- |
-| Unitário | `UT-` | Vitest | Domínio puro e componentes: `ReplayBuffer`, frames SSE, cursor, validação, transições, store do front, telemetria, KPIs, carga de demonstração, percentis, redução, relatório | 644 (72,4%) | Job `unit` |
-| Propriedade | `PT-` | Vitest + fast-check | Invariantes do `ReplayBuffer`, idempotência do store, tetos da carga de demonstração | dentro dos 644 | Job `unit` |
-| Integração | `IT-` | Vitest + Testcontainers | API + Postgres + Redis reais, incluindo SSE; harness e orquestrador do bench contra API simulada | 104 (11,7%) | Job `integration` |
+| Unitário | `UT-` | Vitest | Domínio puro e componentes: `ReplayBuffer`, frames SSE, cursor, validação, transições, store do front, telemetria, KPIs, carga de demonstração, percentis, redução, relatório | 690 (72,6%) | Job `unit` |
+| Propriedade | `PT-` | Vitest + fast-check | Invariantes do `ReplayBuffer`, idempotência do store, tetos da carga de demonstração | dentro dos 690 | Job `unit` |
+| Integração | `IT-` | Vitest + Testcontainers | API + Postgres + Redis reais, incluindo SSE; harness e orquestrador do bench contra API simulada | 104 (10,9%) | Job `integration` |
 | Contrato | `CT-` | `@redocly/cli`, Ajv, Vitest | OpenAPI e formato dos frames SSE | 10 (1,1%) | Job `contract` |
-| k6 | `K6-` | `node --test` | Lógica pura do teste de carga: parâmetros, parser do Prometheus, deltas, validade, tabela | 14 (1,6%) | Local (`make test-k6`); não está em job de CI (D-13, `08`) |
-| Ponta a ponta | `E2E-`, `OT-` | Playwright (Chromium) | Painel real contra a stack em compose; layout, acessibilidade, CSP, Grafana e Prometheus | 117 (13,2%) | Job `e2e` |
+| k6 | `K6-` | `node --test` | Lógica pura do teste de carga: parâmetros, parser do Prometheus, deltas, validade, tabela | 14 (1,5%) | Local (`make test-k6`); não está em job de CI (D-13, `08`) |
+| Ponta a ponta | `E2E-`, `OT-` | Playwright (Chromium) | Painel real contra a stack em compose; layout, acessibilidade, CSP, Grafana e Prometheus | 132 (13,9%) | Job `e2e` |
 | Carga | `LT-` | Orquestrador do bench | Benchmark reduzido (CI) e completo (manual) | execuções, não testes unitários | Job `bench-ci`; `make bench` |
 | Caos | `CH-` | Bench com Docker | Redis, API e Postgres caindo sob carga | 3 cenários (lógica testada contra API simulada em `chaos.test.ts`) | `make chaos` (manual) |
 | Segurança | `ST-` | Vitest, gitleaks, `pnpm audit` | Entradas hostis, CORS, limites, segredos | misto, dentro dos IT, UT e E2E | Jobs `integration` e `security` |
@@ -54,7 +54,7 @@ Não executados nesta revisão (registrar quando forem): `make bench` completo (
 ```mermaid
 flowchart TB
   subgraph rapido["Rápido, sem Docker (a cada commit)"]
-    UT["Unitários e propriedade<br/>644"]
+    UT["Unitários e propriedade<br/>690"]
     K6["k6 (node --test)<br/>14"]
     CT["Contrato<br/>10"]
   end
@@ -63,7 +63,7 @@ flowchart TB
     ITB["Integração bench (simulada)<br/>28"]
   end
   subgraph lento["Stack inteira"]
-    E2E["E2E e OT (Playwright)<br/>117"]
+    E2E["E2E e OT (Playwright)<br/>132"]
     BENCH["bench-ci e make bench"]
     CHAOS["make chaos (manual)"]
   end
@@ -168,13 +168,14 @@ Playwright com Chromium, um *worker*, sem repetição automática (`retries: 0`)
 | `events.spec.ts` | 2 | E2E-001, E2E-003 |
 | `reconnect.spec.ts` | 1 | E2E-002 |
 | `polling.spec.ts` | 1 | E2E-004/005 (um teste só: intervalo de 2000 ms) |
-| `telemetry.spec.ts` | 8 | E2E-TEL-001 a E2E-TEL-008 |
+| `telemetry.spec.ts` | 9 | E2E-TEL-001 a E2E-TEL-009 |
+| `persistence.spec.ts` | 6 | E2E-009a a E2E-009f (histórico, carga e preferências sobrevivem à troca de rota e à aba oculta) |
 | `compare.spec.ts` | 5 | E2E-007a a E2E-007e |
 | `demoLoad.spec.ts` | 11 | E2E-008a a E2E-008f (6), E2E-008g (4, duas rotas por duas resoluções) e E2E-008h (1, taxa alta) |
-| `textFit.spec.ts` | 37 | E2E-TEXT (nenhum texto cortado nas quatro rotas e abas, dois temas e duas resoluções; KPIs com valores reais; aviso de honestidade; controle de carga inteiro com taxa alta) |
+| `textFit.spec.ts` | 41 | E2E-TEXT (nenhum texto cortado nas quatro rotas e abas, dois temas e duas resoluções; KPIs com valores reais; aviso de honestidade; controle de carga inteiro com taxa alta; indicador de carga do cabeçalho em todas as rotas) |
 | `screenshots.spec.ts` | 4 | Gera as capturas de `docs/img/`; fora do script `test` |
 | `a11y.spec.ts` | 19 | E2E-A11Y (8 rotas e temas, 8 abas e temas, troca de tema, CSP, origem das fontes e scripts) |
-| `layout.spec.ts` | 31 | E2E-LAYOUT (28 combinações de rota, aba, resolução e tema; tabelas com 100 tickets; 1100x700; zoom de 200%) |
+| `layout.spec.ts` | 35 | E2E-LAYOUT (28 combinações de rota, aba, resolução e tema; tabelas com 100 tickets; 1100x700; zoom de 200%; sem rolagem e cabeçalho de 48 px com uma carga em andamento, duas resoluções por dois temas) |
 | `ops.spec.ts` | 2 | OT-001, OT-002 (script `test:ops`) |
 
 Para simular a queda de rede (E2E-002), `context.setOffline(true)` **não serve**: validado na implementação, o Chromium não derruba a conexão SSE já aberta nesse modo, e o ticket criado durante a "queda" chegou ao navegador (o teste não provava nada; DEC-021). A técnica adotada é o proxy TCP de teste (`e2e/support/flakyProxy.ts`): o navegador sobe com esse proxy (`--proxy-bypass-list=<-loopback>`), e o teste corta todos os sockets e recusa novas conexões por 10 s. Resultado esperado e verificado: nada chega durante a queda, tudo chega uma vez ao voltar, e sem recarregar o snapshot (replay, não `reset`). E2E-003 publica o mesmo evento duas vezes direto no Redis (`redis-cli PUBLISH`), com o JSON de um ticket real, e verifica uma única linha na tabela.
@@ -264,7 +265,7 @@ Convenção: um ID "marcado" aparece no nome do teste ou no cabeçalho do arquiv
 | UT-072 | Quantil de histograma por interpolação sobre a diferença entre duas coletas (poucos dados, `+Inf`) | US-006-CA-01 | `apps/web/src/domain/histogram.test.ts` | não |
 | UT-073 | Buffer circular de séries com teto de 15 minutos | US-006-CA-05 | `apps/web/src/domain/ringBuffer.test.ts` | não |
 | UT-074 | Limiares iguais aos de `alerts.yml` e saúde geral | US-006-CA-04 | `apps/web/src/domain/thresholds.test.ts`, `apps/web/src/test/alerts.test.ts` | não |
-| UT-075 | Coleta: erro, estado "sem dados", recuperação, pausa em aba oculta, limpeza ao desmontar | US-006-CA-03 | `apps/web/src/lib/useTelemetry.test.tsx` | não |
+| UT-075 | Coleta: erro, estado "sem dados", recuperação, pausa e retomada sem perder o histórico, coleta contínua com a aba oculta (mesmo com temporizador estrangulado) e coleta imediata ao voltar, limpeza ao desmontar | US-006-CA-03 | `apps/web/src/lib/useTelemetry.test.tsx` | não |
 | UT-076 | Componentes de gráfico: N pontos, tooltip por teclado, tabela alternativa, "sem dados" nunca 0 | US-006-CA-04, CA-06 | `apps/web/src/charts/charts.test.tsx`, `apps/web/src/features/telemetry/telemetry.test.tsx` | não |
 | UT-077 | Latência de entrega medida no cliente (p50, p95) e eventos/s | US-006-CA-09 | `apps/web/src/domain/delivery.test.ts`, `apps/web/src/lib/useDeliveryStats.test.tsx` | não |
 | UT-078 | A coleta de `/metrics` não entra no contador de requisições do painel | US-006-CA-08 | `apps/web/src/lib/requestCounter.test.tsx` | não |
@@ -284,6 +285,8 @@ Convenção: um ID "marcado" aparece no nome do teste ou no cabeçalho do arquiv
 | UT-097 | Textos do resumo em pt-BR (pedido, efetivo, enviadas, descartadas e com erro; "limite de 100.000 escritas"); taxas e tempo restante formatados | US-008-CA-01 | idem | sim |
 | UT-098 | Campo personalizado: inteiro de 1 a 2.500, nada mais (propriedade incluída) | US-008-CA-03 | idem | sim |
 | UT-099 | Taxa efetiva e descartes: o que o navegador não envia é contado como descartado e entra na taxa efetiva; média de cerca de 2 s; fim ao atingir 100.000 escritas por execução (motivo `limit`); dica de faixa depois de 3 s abaixo de 80% do pedido; relógio parado perdoa a dívida, sem rajada | US-008-CA-03, CA-08 | `apps/web/src/domain/demoLoad.test.ts` | sim |
+| UT-101 | Sessão do shell: uma coleta e uma execução acima das rotas, preferências (janela, eixo, pausa, aba, intensidade e último valor válido do campo), execução compartilhada entre rotas, aba oculta sem parar nada, resumo que sai do cabeçalho, anúncio só em primeiro plano; pacing que recupera o atraso de um temporizador estrangulado com a aba oculta (`HIDDEN_CATCH_UP_MS`) sem passar dos tetos | US-008-CA-09 a CA-15 | `apps/web/src/app/session.test.tsx` (16), `lib/useDemoLoad.test.tsx` (5), `domain/telemetryPrefs.test.ts` (3) e `domain/demoLoad.test.ts` | não |
+| UT-102 | Estados por janela: `droppedDelta` e `rejectedDelta` (aumento por coleta, reinício vira "sem dado", `shutdown` fora), `sumRecent(60 s)` nos limiares `sseDroppedLastMinute` e `sseRejectedLastMinute`, estado que volta a ok depois de um minuto | US-006-CA-10 | `apps/web/src/domain/telemetry.test.ts`, `thresholds.test.ts` | não |
 | UT-100 | Componente `DemoLoadControl`: nunca inicia sozinho, escritas reais em UTF-8, parada com resumo, aba oculta, desmontar, desabilitado com a API doente, anúncio educado (início, fim, erro e dica de limite uma vez), campo personalizado e mensagem de faixa, sem `style` em linha | US-008-CA-01, CA-04, CA-05, CA-06, CA-07, CA-08 | `apps/web/src/features/demo-load/demoLoad.test.tsx` (17 testes) | não |
 
 Arquivos de unitários do web sem ID próprio no catálogo, que sustentam o restante: `app/app.test.tsx` (rotas e tema), `lib/api.test.ts` (cliente HTTP e cabeçalho `x-pve-kind`), `lib/useTicketsEvents.test.tsx` e `lib/useTicketsPolling.test.tsx` (modos A e B), `domain/resetPolicy.test.ts` (jitter e limite de resets, T-15), `domain/types.test.ts` (validação de payloads), `domain/config.test.ts` (variáveis `VITE_*`), `ui/ui.test.tsx` (primitivas), `features/tickets/tickets.test.tsx` (tabela, escape de HTML, ST-002), `features/compare/compare.test.tsx` e `compareView.test.ts`. Unitários do bench sem ID: `config.test.ts` e `harness-parts.test.ts`. API sem ID: `errors.test.ts` e `seed.test.ts`.
@@ -329,6 +332,13 @@ Arquivos de unitários do web sem ID próprio no catálogo, que sustentam o rest
 | E2E-TEL-006 | Tooltip do gráfico abre pelo teclado | US-006-CA-06 | idem |
 | E2E-TEL-007 | `/polling` e `/events` seguem funcionando e mostram os KPIs de entrega | US-006-CA-09 | idem |
 | E2E-TEL-008 | Abas de detalhe trocam por clique e por teclado | US-007-CA-05, CA-07 | idem |
+| E2E-TEL-009 | Derrubadas acumuladas desde o início da API nunca degradam a saúde; só uma derrubada no último minuto o faz, e as linhas "desde o início da API" não têm estado | US-006-CA-10 | idem |
+| E2E-009a | O histórico (número de pontos) e a carga sobrevivem à troca de rota, e o indicador do cabeçalho aparece em todas as rotas | US-008-CA-09, CA-10 | `persistence.spec.ts` |
+| E2E-009b | Uma execução compartilhada entre `/comparacao` e `/telemetry`, com Parar no cabeçalho de qualquer rota | US-008-CA-15, CA-10 | idem |
+| E2E-009c | Com a aba do navegador oculta a carga continua, a coleta continua e há coleta imediata ao voltar | US-008-CA-11 | idem |
+| E2E-009d | Janela, eixo, pausa e aba de Detalhes sobrevivem à troca de rota; trocar de aba não perde dados | US-008-CA-12 | idem |
+| E2E-009e | Recarregar a página limpa o histórico (só memória, por desenho) | US-008-CA-13 | idem |
+| E2E-009f | O controle de carga guarda a escolha do usuário: uma execução personalizada de 20/s aparece como tal no outro controle e depois do Parar | US-008-CA-12, CA-15 | idem |
 | E2E-007a | `/comparacao` mostra os dois transportes lado a lado, cada um conectado e carregado | US-007-CA-02 | `compare.spec.ts` |
 | E2E-007b | Um ticket criado para os dois acende em eventos em menos de 1 s e em polling em até um intervalo mais 1 s | US-007-CA-02 | idem |
 | E2E-007c | O contador do polling sobe sozinho enquanto o de eventos não | US-007-CA-02 | idem |
@@ -342,7 +352,7 @@ Arquivos de unitários do web sem ID próprio no catálogo, que sustentam o rest
 | E2E-008f | Taxa personalizada de 20/s escreve perto do pedido e nunca acima do teto | US-008-CA-03 | idem |
 | E2E-008g | `/telemetry` e `/comparacao` cabem em uma tela com o campo personalizado aberto, em 1440x900 e 1920x1080 | US-008-CA-06 | idem (4 testes) |
 | E2E-008h | Taxa personalizada alta (1.000/s): a tela mostra "pedido" e "efetivo", o resumo conta enviadas, descartadas e com erro, e Parar encerra | US-008-CA-03, CA-08 | idem |
-| E2E-LAYOUT | Sem rolagem em 1440x900 e 1920x1080, nos dois temas, em `/comparacao`, `/polling`, `/events` e em cada aba de `/telemetry`; tabelas com 100 tickets rolam por dentro; abaixo de 1280x760 e com zoom de 200% a página rola sem cortar | US-007-CA-01, CA-06, RNF-009 | `layout.spec.ts` (31 testes) |
+| E2E-LAYOUT | Sem rolagem em 1440x900 e 1920x1080, nos dois temas, em `/comparacao`, `/polling`, `/events` e em cada aba de `/telemetry`; tabelas com 100 tickets rolam por dentro; abaixo de 1280x760 e com zoom de 200% a página rola sem cortar | US-007-CA-01, CA-06, RNF-009 | `layout.spec.ts` (35 testes) |
 | E2E-TEXT | Nenhum texto cortado (`scrollWidth <= clientWidth + 1`) em KPIs, cabeçalhos, cartões de gráfico e colunas, nas quatro rotas e abas, em 1440x900 e 1920x1080, nos dois temas; truncamento só com `data-truncate`, reticências e texto completo em `title` ou aria; o aviso de honestidade de `/comparacao` aparece inteiro, sem hover | US-007-CA-01, CA-07 |
 | E2E-A11Y | axe sem violação séria ou crítica em cada rota e aba, nos dois temas; troca de tema; sem violação de CSP; fontes e scripts só da mesma origem | US-007-CA-07, RNF-009 | `a11y.spec.ts` (19 testes) |
 | OT-001 | Grafana sobe com datasource e dashboard "Polling vs Events" provisionados (consulta à API do Grafana) | US-003-CA-01, RF-007 | `ops.spec.ts` |
@@ -392,6 +402,7 @@ Esta é a prova da cobertura inversa citada em `01`. "Lacuna" significa critéri
 | US-006-CA-01 | E2E-TEL-001, E2E-TEL-002, UT-070, UT-072 | |
 | US-006-CA-02 | E2E-TEL-003 | |
 | US-006-CA-03 | UT-075 | Sem E2E com a API derrubada |
+| US-006-CA-10 | UT-102, E2E-TEL-009 | |
 | US-006-CA-04 | UT-074, UT-076 | |
 | US-006-CA-05 | UT-071, UT-073, E2E-TEL-005 | |
 | US-006-CA-06 | UT-076, E2E-TEL-004, E2E-TEL-006, E2E-A11Y | |
@@ -411,8 +422,9 @@ Esta é a prova da cobertura inversa citada em `01`. "Lacuna" significa critéri
 | US-008-CA-02 | UT-092, UT-093 | |
 | US-008-CA-03 | UT-091, UT-094 a UT-096, UT-098, E2E-008f | |
 | US-008-CA-08 | UT-099, UT-100, E2E-008h, E2E-TEXT | |
+| US-008-CA-09 a CA-15 | UT-101, E2E-009a a E2E-009f, E2E-TEXT, E2E-LAYOUT | CA-13 (F5 limpa) e CA-14 (limites) também por UT-091 a UT-099 e E2E-009e |
 | US-008-CA-04 | E2E-008c, UT-100 | |
-| US-008-CA-05 | UT-094 a UT-096, E2E-008b | |
+| US-008-CA-05 | UT-094 a UT-096, E2E-008b, E2E-009b | |
 | US-008-CA-06 | UT-100, E2E-008d, E2E-008e, E2E-008g, E2E-A11Y | |
 | US-008-CA-07 | E2E-008a, UT-100 | |
 | US-009-CA-01 | K6-003 a K6-006, K6-009, K6-SMOKE | Sem teste automatizado do fluxo ponta a ponta no CI |
@@ -430,7 +442,7 @@ Esta é a prova da cobertura inversa citada em `01`. "Lacuna" significa critéri
 | Escopo | Meta | Medição em 30/11/2026 (linha "All files" do `test:unit`) |
 | --- | --- | --- |
 | `apps/api/src/domain/**` | ≥ 70% de linhas, ramos, funções e instruções (alvo interno: 90% no `ReplayBuffer`) | instruções 93,67%, ramos 91,92%, funções 100%, linhas 95,31% |
-| `apps/web/src/domain/**` e `apps/web/src/features/**/*View.ts` | ≥ 70% | instruções 98,96%, ramos 95,37%, funções 99,14%, linhas 99,66% |
+| `apps/web/src/domain/**` e `apps/web/src/features/**/*View.ts` | ≥ 70% | instruções 99,03%, ramos 95,50%, funções 99,19%, linhas 99,68% |
 | `bench/src/stats/**` e `bench/src/report/**` | ≥ 70% | instruções 100%, ramos 99,27%, funções 100%, linhas 100% |
 | `k6/lib/**` | Sem meta numérica (lógica coberta por K6-001 a K6-014) | Cobertura não medida |
 | Adaptadores (`db`, `events`, `http`) | Sem meta numérica; coberto por IT-001 a IT-015 | Relatório informativo |
@@ -468,7 +480,7 @@ Cada portão é um job do workflow `.github/workflows/ci.yml` (definição compl
 | `integration` | `pnpm -r run test:integration` (API com Testcontainers; bench com API simulada) | Teste falho | IT, ST-001, ST-003, ST-005, ST-006, ST-009, ST-010, CH (lógica) |
 | `contract` | `redocly lint` e `test:contract` (Ajv) | Lint ou conformidade falha | CT |
 | `build` | `pnpm -r run build` (inclui o **portão de bundle** do web: JS inicial ≤ 130 kB gzip, CSS ≤ 8 kB gzip, camadas CSS na ordem, sem `.map`) e build das imagens Docker (o `Dockerfile` do web falha se houver `.map` na imagem) | Build falha ou orçamento estoura | GATE-BUNDLE, compilação |
-| `e2e` | Depende de `build`. `make up`, instala o Chromium, roda o script `test` (115 testes, **incluindo axe, CSP, layout e ajuste de texto**), `test:ops` (OT-001 e OT-002) e `promtool` (OT-003); anexa `e2e/test-results/` | Teste falho | E2E, E2E-A11Y, E2E-LAYOUT, OT |
+| `e2e` | Depende de `build`. `make up`, instala o Chromium, roda o script `test` (130 testes, **incluindo axe, CSP, layout e ajuste de texto**), `test:ops` (OT-001 e OT-002) e `promtool` (OT-003); anexa `e2e/test-results/` | Teste falho | E2E, E2E-A11Y, E2E-LAYOUT, OT |
 | `bench-ci` | Depende de `build`. `make bench-ci` com `BENCH_ENFORCE=true`; artefato `results/` | Veredito FAIL ou INCONCLUSIVO, ou ausência do relatório | LT-001, LT-006, LT-007 |
 | `security` | `pnpm audit --prod --audit-level=high` e gitleaks | Achado acima do limiar | ST-007 |
 
@@ -495,7 +507,19 @@ O que foi feito: os testes passaram a contar **só o que a própria página envi
 
 Por que foi a correção certa e não uma folga maior: aumentar o tempo de espera só esconderia a dependência de um estado compartilhado. A correção removeu a dependência. A regra geral ficou no princípio 7 e vale para novos E2E: asserções sobre estado global compartilhado (cursor, contadores globais da API, totais de tabela) ficam proibidas quando a página sob teste tem como medir o seu próprio efeito.
 
-Resultado: o commit registra 77 E2E passando localmente depois da mudança (hoje são 115 no script `test`, que passaram duas vezes seguidas em 30/11/2026). Como o CI nunca rodou (AD-18), a reincidência em runner compartilhado ainda não foi observada.
+Resultado: o commit registra 77 E2E passando localmente depois da mudança (hoje são 130 no script `test`, que passaram duas vezes seguidas em 30/11/2026). Como o CI nunca rodou (AD-18), a reincidência em runner compartilhado ainda não foi observada.
+
+### Caso real: "mudo de aba e perco os dados" (30/11/2026)
+
+O que aconteceu (relato do dono do projeto): ao iniciar o "Gerar carga" em `/telemetry` e navegar para outra rota, o histórico da telemetria zerava e a carga era cancelada; com a aba **do navegador** oculta, a carga parava e a coleta pausava. O estado vivia dentro da página: desmontar a página encerrava tudo.
+
+Por que os testes não pegaram: cada E2E ficava em uma rota só. Os testes verificavam a página, não a **sessão**; nenhum navegava entre rotas com uma carga em andamento, e a aba oculta era, por desenho, um motivo de parada documentado e testado (o que provava um comportamento que o usuário não queria).
+
+O que foi feito: o estado passou para o `SessionProvider`, acima das rotas (ADR 0013), e foram escritos os critérios US-008-CA-09 a CA-15 (CA-A a CA-G do relato) com `persistence.spec.ts` (E2E-009a a E2E-009f) e UT-101. O motivo de parada `hidden` foi removido.
+
+O segundo caso, o **falso alarme permanente**: os estados "conexões derrubadas" e "recusadas (503)" eram calculados sobre o total acumulado desde o início da API, e uma única derrubada deixava o painel "Degradado" para sempre. A correção (UT-102, E2E-TEL-009) usa o aumento nos últimos 60 s. Uma varredura confirmou que nenhum outro estado usava contador acumulado.
+
+Lições (valem para novos testes): (1) toda funcionalidade que o usuário espera manter ao trocar de tela tem um teste que **navega**; (2) estado de sessão e estado de página são decisões explícitas e testadas, não acidentes de onde o `useState` mora; (3) contador acumulado vira estado por janela, gauge por valor instantâneo (RN-012), e o teste cria o evento antigo, espera e verifica que o estado volta a ok.
 
 ## 10. Evidência de entrega
 

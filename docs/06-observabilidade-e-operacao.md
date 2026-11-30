@@ -117,12 +117,13 @@ Responde "o sistema está saudável e para onde vai o custo, banco ou API?", em 
 3. **Fluxo do evento:** POST até Postgres, Redis PUBLISH, Gateway e SSE enviados, com a taxa de cada etapa.
 4. **Quatro gráficos:** carga no banco por `kind`, requisições por `kind`, latência p95 contra os SLOs (linhas de 50 ms e 200 ms) e custo na API.
 5. **Detalhes em abas:** latência (distribuição por faixa), erros, saturação e eventos.
-6. **Controles:** janela de 1, 5 ou 15 min, eixo relativo ou horário, pausar e retomar a coleta, e o controle "Gerar carga" (ADR 0011).
+6. **Controles:** janela de 1, 5 ou 15 min, eixo relativo ou horário, pausar e retomar a coleta, e o controle "Gerar carga" (ADR 0011). A carga em andamento aparece em todas as rotas no indicador do cabeçalho, com o Parar.
 
 Regras de leitura:
 
-- **Coleta:** `GET /metrics` a cada `VITE_TELEMETRY_INTERVAL_MS` (2000 ms). Aba oculta não coleta e retoma ao voltar. Falha: nova tentativa com espera de 2 vezes o intervalo por falha seguida, até 30 s.
+- **Coleta:** `GET /metrics` a cada `VITE_TELEMETRY_INTERVAL_MS` (2000 ms), **contínua em todas as rotas** (uma só, no `SessionProvider`; ADR 0013): trocar de rota não zera o histórico e a aba oculta não pausa a coleta (o navegador pode estrangular o temporizador; as taxas vêm de diferenças de contadores) e há coleta imediata ao voltar. O histórico é só memória: F5 o limpa. Falha: nova tentativa com espera de 2 vezes o intervalo por falha seguida, até 30 s.
 - **Taxas e quantis:** taxas vêm da diferença entre duas coletas de contadores (reinício do contador não gera taxa negativa e aparece como "API reiniciada"); quantis usam a diferença de histogramas com interpolação linear em janela de 60 s, e abaixo de 20 amostras o painel mostra "amostra insuficiente".
+- **Estados por janela (RN-012):** contador acumulado vira estado pelo **aumento nos últimos 60 s**, nunca pelo total desde o início da API, e gauge pelo valor instantâneo. Por isso uma conexão derrubada ou recusada (503) deixa o painel em "Atenção" por no máximo um minuto e **"Degradado" não gruda** (limiares `sseDroppedLastMinute` e `sseRejectedLastMinute`, escolha de apresentação, sem regra em `alerts.yml`); derrubadas lentas e por erro entram, `shutdown` não. Na aba "Erros", as linhas "desde o início da API" são só informativas. Reinício de contador vira "sem dado".
 - **Estados:** normal não mostra chip; atenção e crítico mostram ícone e texto; "sem dados" não é zero. Acima de 3 intervalos sem coleta, os KPIs esmaecem como "desatualizado" e o último valor não aparece como atual.
 - **Limiares:** ficam em `apps/web/src/domain/thresholds.ts`, cada um com a origem (`alerts.yml`, SLO ou escolha de apresentação), e um teste (`alerts.test.ts`) os confere contra `infra/prometheus/alerts.yml`. São escolha de apresentação, a calibrar com dados reais: 5xx acima de 0,1% (atenção) e 1% (crítico), lag acima de 50 ms e 200 ms, tolerância de 1 evento entre publicados e recebidos.
 - **Nomes:** "entrega" é a medida no cliente (`Date.now()` no recebimento menos `updatedAt`, com relógio único, PRE-02); "lag no servidor" é o histograma `sse_event_lag_seconds`; "requisições" é HTTP; "queries" é o banco.
@@ -252,7 +253,8 @@ Formato: sintoma, diagnóstico, ação, verificação.
 - **Sintoma:** em `/telemetry`, a pílula de saúde mostra "Sem dados" ou os KPIs esmaecem como "desatualizado"; "Última coleta há N s" cresce; ou o indicador do topo mostra a API indisponível.
 - **Diagnóstico:**
   - `curl -i http://localhost:3000/metrics`: 404 indica `METRICS_ENABLED=false`; sem resposta indica API fora (RB-01).
-  - Aba oculta: por desenho, a coleta pausa e retoma ao voltar.
+  - Aba oculta: a coleta e a carga de demonstração continuam (ADR 0013); o navegador pode estrangular o temporizador, e ao voltar há coleta imediata. Se o histórico zerou, a página foi recarregada (F5): o histórico existe só em memória.
+  - Painel "Degradado" sem causa aparente: confira as linhas "Conexões derrubadas · 1 min" e "Conexões recusadas (503) · 1 min" da aba Erros; o estado volta a "Operacional" um minuto depois do último aumento.
   - Botão "Pausar" ativo: a coleta fica parada até "Retomar".
   - CORS ou CSP: o navegador só lê `/metrics` se a origem do painel estiver em `CORS_ORIGINS` e se o `connect-src` do `apps/web/nginx.conf` incluir a URL da API. Se mudou a porta da API, mude `VITE_API_BASE_URL` (arg de build do `web`), o `connect-src` e `CORS_ORIGINS`.
   - Console do navegador: violação de CSP aparece como erro.

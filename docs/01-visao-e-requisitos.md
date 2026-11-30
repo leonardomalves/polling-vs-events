@@ -35,7 +35,7 @@ Legenda: C é o número de clientes, T o intervalo de polling e W as escritas po
 | --- | --- | --- |
 | OBJ-01 | Demonstrar, com números gerados pelo próprio repositório, a redução de queries e de latência ao migrar de polling para Redis Pub/Sub + SSE. | `results/report.md` com a comparação; RNF-001 e RNF-002 avaliados como PASS ou FAIL, sem ajuste manual. |
 | OBJ-02 | Garantir reprodutibilidade e honestidade metodológica: qualquer pessoa reproduz o benchmark só com Docker, e o relatório declara hardware, parâmetros e variabilidade. (Objetivo deste repositório, acrescentado pela documentação.) | RNF-003 verificado no CI; relatório com seção de hardware e intervalo min-máx entre repetições. |
-| OBJ-03 | Documentar as decisões de arquitetura com alternativas descartadas e consequências, para que um avaliador julgue o raciocínio sem ler o código. (Idem.) | ≥ 2 ADRs exigidos pelo padrão comum; o repositório entrega 12 (`adr/README.md`). |
+| OBJ-03 | Documentar as decisões de arquitetura com alternativas descartadas e consequências, para que um avaliador julgue o raciocínio sem ler o código. (Idem.) | ≥ 2 ADRs exigidos pelo padrão comum; o repositório entrega 13 (`adr/README.md`). |
 
 Os IDs OBJ-02 e OBJ-03 valem apenas dentro deste repositório; no portfólio, OBJ-02 pertence a outro projeto.
 
@@ -115,6 +115,7 @@ Os IDs OBJ-02 e OBJ-03 valem apenas dentro deste repositório; no portfólio, OB
 | RN-009 | Nenhum número é inventado: sem medição, a interface e os relatórios mostram "sem dados" ou "n/d". Expectativa teórica aparece rotulada como tal, e todo resultado do k6 e do painel é rotulado como indicativo. |
 | RN-010 | Uma rodada do k6 é válida somente se: clientes conectados ≥ 99% do alvo; escritas emitidas ≥ 99% das planejadas e taxa de escrita efetiva (o que a API recebeu por segundo na janela) ≥ 99% da pedida; respostas 5xx e requisições com falha ≤ 0,5%; nenhum contador da API reiniciou na janela. Rodada inválida informa o motivo. |
 | RN-011 | O rótulo `kind` só assume valores de uma lista fechada; qualquer outro valor de entrada é ignorado. Só `resync` pode vir do cliente (cabeçalho `x-pve-kind`) e apenas em `GET /tickets` com `since`. |
+| RN-012 | Indicador de estado: **contador acumulado → aumento em janela recente** (nunca o total desde o início da API, que prenderia o estado); **gauge → valor instantâneo**. Reinício de contador vira "sem dado", nunca valor negativo. |
 
 ## 7. Requisitos funcionais
 
@@ -133,10 +134,10 @@ IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais fora
 | RF-009 | Se o limite de conexões SSE ou o limite de buffer por cliente for excedido, então o gateway deve recusar a conexão com 503 (`Retry-After`) ou desconectar o cliente lento, sem afetar os demais. | Should | Novo |
 | RF-010 | A API deve expor `GET /healthz`, `GET /readyz` e `GET /metrics` (formato de exposição Prometheus). | Must | Novo |
 | RF-011 | O cliente deve ignorar eventos repetidos ou antigos, comparando `version` por ticket, de modo que a lista nunca duplique. | Must | Novo (do dossiê: US-002-CA-03) |
-| RF-012 | O front deve oferecer a rota `/telemetry` com indicadores, fluxo do evento e gráficos dos sinais de ouro (tráfego, latência, erros, saturação), a partir de `GET /metrics`, com os limiares de `infra/prometheus/alerts.yml` e alternativa acessível em tabela (ADR 0007). | Should | Pedido de 30/11/2026 |
+| RF-012 | O front deve oferecer a rota `/telemetry` com indicadores, fluxo do evento e gráficos dos sinais de ouro (tráfego, latência, erros, saturação), a partir de `GET /metrics`, com os limiares de `infra/prometheus/alerts.yml` e alternativa acessível em tabela (ADR 0007). A coleta é **única e contínua** em todas as rotas (aba visível ou oculta), com o histórico e as preferências de visualização na sessão (ADR 0013); contador acumulado vira estado pelo **aumento em janela recente**, gauge pelo valor instantâneo (regra de US-006-CA-10). | Should | Pedido de 30/11/2026 |
 | RF-013 | O front deve apresentar polling e eventos lado a lado em `/comparacao` (página inicial), com KPIs hierarquizados, tabela compacta com rolagem interna e o cartão de referência do benchmark, e as quatro rotas devem caber na primeira dobra em 1440x900 e 1920x1080 (ADR 0008). | Must | Pedido de 30/11/2026 |
 | RF-014 | A API deve rotular `db_queries_total`, `http_requests_total` e `http_request_duration_seconds` com `kind` (`snapshot`, `poll`, `resync`, `write`, `other`), de baixa cardinalidade, aceitar o cabeçalho opcional `x-pve-kind: resync` em `GET /tickets?since=` (liberado no CORS) e documentá-lo no OpenAPI (ADR 0012). No banco, `resync` não existe: só o HTTP o distingue. | Should | Novo (ADR 0008) |
-| RF-015 | O painel deve oferecer, em `/telemetry` e `/comparacao`, o controle "Gerar carga": escritas reais iniciadas só pelo usuário, nas intensidades Leve (2/s), Normal (5/s), Alta (15/s) ou Personalizado (inteiro de 1 a 2.500 escritas/s, que é o **teto de pedido**: o navegador envia menos, ver US-008-CA-08), por no máximo 60 s e 100.000 escritas por execução, uma execução por vez, no máximo 64 requisições em voo (o excedente é descartado e contado, nunca enfileirado), parada após 3 erros seguidos ou aba oculta, cancelamento imediato, taxa pedida e taxa efetiva visíveis e requisições fora dos contadores dos painéis (ADR 0011). | Could | Pedido de 30/11/2026 |
+| RF-015 | O painel deve oferecer, em `/telemetry` e `/comparacao`, o controle "Gerar carga": escritas reais iniciadas só pelo usuário, nas intensidades Leve (2/s), Normal (5/s), Alta (15/s) ou Personalizado (inteiro de 1 a 2.500 escritas/s, que é o **teto de pedido**: o navegador envia menos, ver US-008-CA-08), por no máximo 60 s e 100.000 escritas por execução, uma execução por vez, no máximo 64 requisições em voo (o excedente é descartado e contado, nunca enfileirado), parada após 3 erros seguidos, cancelamento imediato em qualquer rota, execução e coleta que **sobrevivem à troca de rota e à aba oculta do navegador** (indicador global no cabeçalho; ADR 0013), taxa pedida e taxa efetiva visíveis e requisições fora dos contadores dos painéis (ADR 0011). | Could | Pedido de 30/11/2026 |
 | RF-016 | O sistema deve oferecer um teste de carga k6 de script fixo (`k6/scenarios/compare.js`), idêntico em polling e em eventos (só parâmetros quantitativos mudam, dentro de faixas seguras: até 2.000 clientes, de 1 a 2.500 escritas/s, de 10 a 300 s; escritas em lote automáticas acima de 200/s; recusa por orçamento de memória), executado só com Docker: o serviço `k6` roda uma rodada em um modo e o serviço `k6-compare` roda polling e depois eventos, imprime a tabela lado a lado e grava JSON em `results/k6/`. A carga no banco e na API é medida por deltas de `GET /metrics`; a entrega é medida só no polling (no modo eventos, "n/d"); todo resultado é rotulado como indicativo (ADR 0009). | Must | Pedido de 30/11/2026 (reescopado) |
 | RF-017 | O repositório deve subir com `docker compose up -d --build --wait` na raiz, sem `make` e sem `.env`, e expor o k6 como serviço de linha de comando no perfil `tools` (`docker compose run --rm k6`) (ADR 0010). | Must | Pedido de 30/11/2026 |
 
@@ -152,7 +153,7 @@ IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais fora
 | RNF-006 | Qualidade: cobertura ≥ 70% no domínio, CI verde na `main`, lint, typecheck, contrato e build como portões. | Portões do CI (`04`, seção 7); o CI nunca rodou no GitHub (AD-18) | Must | Dossiê (DoD) |
 | RNF-007 | Tempo de subida: clone, `docker compose up` e painel acessível em menos de 5 minutos em máquina limpa. | Medição manual registrada em `results/` (a medir; `[A DEFINIR: Léo]`) | Must | Dossiê (DoD) |
 | RNF-008 | Portabilidade: Linux, macOS e Windows com Docker Desktop. | Execução validada em Windows com Docker Desktop (WSL2); Linux e macOS não verificados | Should | Novo |
-| RNF-009 | Acessibilidade e orçamento de entrega do front: sem violação séria ou crítica no axe, navegação por teclado, sem violação de CSP; JavaScript inicial ≤ 130 kB gzip, CSS inicial ≤ 8 kB gzip, sem `.map` na imagem. | E2E-A11Y, E2E-LAYOUT, portão de bundle (`check-bundle-size.mjs`); medido em 30/11/2026: 106,17 kB e 5,38 kB | Must | Novo (ADR 0008) |
+| RNF-009 | Acessibilidade e orçamento de entrega do front: sem violação séria ou crítica no axe, navegação por teclado, sem violação de CSP; JavaScript inicial ≤ 130 kB gzip, CSS inicial ≤ 8 kB gzip, sem `.map` na imagem. | E2E-A11Y, E2E-LAYOUT, portão de bundle (`check-bundle-size.mjs`); medido em 30/11/2026: 114,75 kB e 5,61 kB | Must | Novo (ADR 0008) |
 
 ## 9. Histórias e critérios de aceite
 
@@ -171,9 +172,9 @@ limite de recurso, origem de requisição e privilégio mínimo.
 | US-003 | Entregue | OT-001, OT-002, OT-003 | CA-02 (200 clientes e leitura de 100/s) sem teste dedicado; OT-002 só prova que as queries do dashboard devolvem dados |
 | US-004 | Entregue | UT-053; E2E-004/005 | Nenhuma |
 | US-005 | Entregue | IT-009, IT-010, ST-006 | Nenhuma |
-| US-006 | Entregue | Testes do web (domínio e componentes) e E2E-TEL-001 a E2E-TEL-008 | CA-07 em 375 e 768 px verificado manualmente em 30/11/2026, sem teste automático nessas larguras |
+| US-006 | Entregue | Testes do web (domínio e componentes), E2E-TEL-001 a E2E-TEL-009 e UT-102 | CA-07 em 375 e 768 px verificado manualmente em 30/11/2026, sem teste automático nessas larguras |
 | US-007 | Entregue | E2E-007a a E2E-007e, E2E-LAYOUT, E2E-A11Y, portão de bundle | Nenhuma |
-| US-008 | Entregue | UT-091 a UT-100; E2E-008a a E2E-008h | O teto de pedido (2.500/s) não é atingido pelo navegador: efetivo medido de cerca de 1.050 a 1.100/s |
+| US-008 | Entregue | UT-091 a UT-102; E2E-008a a E2E-008h; E2E-009a a E2E-009f | O teto de pedido (2.500/s) não é atingido pelo navegador: efetivo medido de cerca de 1.050 a 1.100/s |
 | US-009 | Entregue, reescopada em 30/11/2026 (o `loadlab` foi cancelado) | K6-001 a K6-014; rodadas reais em `results/k6/` (indicativas; ver `04`, K6-SMOKE e K6-CARGA) | Rodada completa com 1.000 clientes não executada; 2.500 escritas/s não é atingido de forma válida nesta máquina (teto prático medido: cerca de 2.450/s) |
 
 ### US-001 Comparar os modos
@@ -353,6 +354,14 @@ Funcionalidade: Dashboard de telemetria (/telemetry)
     Então o histórico mantido no cliente nunca passa do teto de 15 minutos
     E o reinício de um contador da API (queda a zero) não gera taxa negativa
 
+  Cenário: US-006-CA-10 Estado por janela, não por total acumulado (limite)
+    Dado uma conexão SSE derrubada (ou recusada com 503) há mais de um minuto, ou antes de a página abrir
+    Então o estado "conexões derrubadas" (ou "recusadas") volta a ok: só o aumento nos últimos 60 s o deixa em atenção
+    E as linhas informativas "desde o início da API" (`dropped-total` e `rejected-total`) não têm estado
+    E o reinício de um contador da API vira "sem dado", nunca um aumento negativo
+    E o encerramento esperado (`shutdown`) não entra no estado; derrubadas lentas e por erro entram
+    E a regra vale para todo indicador: contador acumulado vira estado pelo aumento em janela recente, gauge pelo valor instantâneo
+
   Cenário: US-006-CA-06 Acessibilidade (permissão de uso por todos)
     Dado qualquer gráfico do painel
     Então tem título, descrição e alternativa em tabela
@@ -473,8 +482,9 @@ Funcionalidade: Carga de demonstração (/telemetry e /comparacao)
 
   Cenário: US-008-CA-05 Parar e sair (feliz)
     Dado uma carga em andamento
-    Quando aciono "Parar", saio da página ou a aba fica oculta
+    Quando aciono "Parar" (em qualquer rota, inclusive no cabeçalho), a execução chega a 60 s, atinge 100.000 escritas ou três erros seguidos a encerram
     Então nenhuma nova escrita é enviada
+    E trocar de rota ou ocultar a aba do navegador NÃO encerra a execução (US-008-CA-09 e CA-11)
 
   Cenário: US-008-CA-06 Acessibilidade e layout (permissão de uso por todos)
     Dado o controle em qualquer rota onde aparece
@@ -486,6 +496,46 @@ Funcionalidade: Carga de demonstração (/telemetry e /comparacao)
     Então nenhuma escrita é enviada antes de o usuário acionar "Gerar carga"
     E o texto de ajuda informa que os tickets são reais, onde está o limite e que a referência é o make bench
 ```
+
+  Cenário: US-008-CA-09 CA-A: a execução e o histórico sobrevivem à troca de rota (feliz)
+    Dado uma carga em andamento iniciada em /telemetry
+    Quando navego para outra rota e volto
+    Então o histórico da telemetria não é zerado (o número de pontos só cresce) e a carga não é cancelada
+    E ela segue até 60 s, até o Parar, até 3 erros seguidos ou até 100.000 escritas
+
+  Cenário: US-008-CA-10 CA-B: indicador global no cabeçalho (feliz)
+    Dado uma carga em andamento
+    Então toda rota mostra no cabeçalho "Carga em andamento · pedido X/s · efetivo Y/s · N s restantes" e o botão Parar
+    E acima de 1280 px mostra pedido e efetivo, abaixo mostra só o tempo restante e o Parar
+    E o cabeçalho continua com 48 px, sem cortar texto, nos dois temas, em 1440x900 e 1920x1080
+    E, ao terminar, o resumo permanece onde há o controle e sai do cabeçalho depois de alguns segundos
+
+  Cenário: US-008-CA-11 CA-C: aba do navegador oculta (limite)
+    Dado uma carga em andamento e a telemetria coletando
+    Quando a aba do navegador fica oculta
+    Então a carga não para e a coleta de /metrics continua; ao voltar, há coleta imediata
+    E o ritmo recupera o atraso de um temporizador estrangulado (até 60 s, limitado aos slots livres de requisições em voo), sem passar dos tetos
+    E, com a aba visível, um relógio travado continua sendo perdoado depois de 250 ms
+
+  Cenário: US-008-CA-12 CA-D: preferências sobrevivem à troca de rota (feliz)
+    Dado a janela (1, 5 ou 15 min), o eixo, a pausa, a aba de Detalhes, a intensidade escolhida e o último valor válido do campo personalizado
+    Quando navego para outra rota e volto
+    Então todos permanecem como estavam e trocar a aba de Detalhes não perde nem recalcula dados
+
+  Cenário: US-008-CA-13 CA-E: o que NÃO persiste, por desenho (limite)
+    Dado os feeds de /polling, /events e /comparacao
+    Então continuam por página: medem "enquanto o painel está aberto" e ligar polling em segundo plano distorceria a comparação
+    E recarregar a página (F5) limpa o histórico, que existe só em memória
+
+  Cenário: US-008-CA-14 CA-F: limites mantidos (limite)
+    Dado a execução compartilhada e a coleta contínua
+    Então o histórico continua limitado a 15 minutos e a carga mantém uma execução por vez, 60 s, 1 a 2.500 escritas/s, 64 em voo, 100.000 escritas e parada após 3 erros
+    E o aria-live só anuncia início, fim e erro, nunca uma execução em segundo plano
+
+  Cenário: US-008-CA-15 CA-G: uma execução, várias rotas (feliz)
+    Dado uma carga iniciada em /comparacao
+    Quando abro /telemetry
+    Então a mesma execução está em andamento, o controle mostra o estado dela e o Parar a encerra
 
 Notas de segurança: a API do laboratório não tem limite de taxa nem autenticação (uso local), então o limite fica no cliente e é dito no texto de ajuda do controle. A carga cria tickets reais no banco do laboratório, e o `make bench` zera a tabela. O CA-07 foi acrescentado em 30/11/2026 para registrar o que o E2E-008a já verificava, e o CA-08 para registrar o limite medido do navegador.
 
@@ -605,7 +655,7 @@ Herda o DoD transversal do dossiê e o especializa:
 - [ ] Clona e sobe com um comando em máquina limpa, em menos de 5 minutos (RNF-007).
 - [ ] CI verde na `main`, cobertura ≥ 70% no domínio (RNF-006).
 - [ ] README com diagrama e print do resultado.
-- [ ] ≥ 2 ADRs escritos (o repositório traz 12).
+- [ ] ≥ 2 ADRs escritos (o repositório traz 13).
 - [ ] Cada critério de aceite do item confirmado com evidência (ID do teste ou arquivo gerado), e as lacunas declaradas na tabela de estado da seção 9.
 - [ ] `CHANGELOG.md` e `docs/governance/HISTORICO-E-DECISOES.md` atualizados no mesmo commit.
 - [ ] Número novo vem de execução real, com a fonte (comando ou arquivo); nada inventado (RN-009).
@@ -631,10 +681,10 @@ IDs sem marca no nome do teste são mapeados por arquivo na seção 6 daquele do
 | RF-009 | US-005-CA-01, CA-02 | IT-009, IT-010, ST-006 | `api.gateway` |
 | RF-010 | (suporte a US-003) | IT-011, OT-002 | `api.rest`, `api.metrics` |
 | RF-011 | US-002-CA-03 | UT-050, UT-051, PT-001, E2E-003 | `web` |
-| RF-012 | US-006-CA-01 a CA-09 | UT-070 a UT-079, E2E-TEL-001 a E2E-TEL-008, E2E-A11Y | `web.telemetry` |
+| RF-012 | US-006-CA-01 a CA-10 | UT-070 a UT-079, UT-102, E2E-TEL-001 a E2E-TEL-009, E2E-A11Y | `web.telemetry` |
 | RF-013 | US-007-CA-01 a CA-08 | UT-080 a UT-085, E2E-007a a E2E-007e, E2E-LAYOUT, E2E-A11Y, portão de bundle (`GATE-BUNDLE`) | `web.shell`, `web.compare` |
 | RF-014 | US-007-CA-09 | UT-090, IT-015, UT-085, CT-001 | `api.metrics`, `api.rest`, `web` (cabeçalho `x-pve-kind`) |
-| RF-015 | US-008-CA-01 a CA-08 | UT-091 a UT-100, E2E-008a a E2E-008h, E2E-TEXT | `web.demo-load` |
+| RF-015 | US-008-CA-01 a CA-15 | UT-091 a UT-101, E2E-008a a E2E-008h, E2E-009a a E2E-009f, E2E-TEXT | `web.demo-load` |
 | RF-016 | US-009-CA-01 a CA-05, CA-07 a CA-09 | K6-001 a K6-014, K6-SMOKE e K6-CARGA (manuais) | `k6`, `infra` |
 | RF-017 | US-009-CA-06 | CI-COMPOSE (manual hoje; sem job de CI) | `compose.yaml`, `infra` |
 | RNF-001 | US-001-CA-01 | LT-004, LT-006 | `bench.*`, `api.db` |
@@ -680,4 +730,4 @@ Cobertura inversa: todo critério `US-00X-CA-0Y` e `RF-00X-CA-0Y` aparece na tab
 
 - Dossiê "Projetos open source" (28/11/2026), Projeto 1: requisitos RF-001 a RF-004 e RNF-001 a RNF-003.
 - Código e execuções de 30/11/2026: `apps/api/openapi.yaml`, `k6/README.md`, `k6/compare.sh`, `results/example-report.json`, saídas de teste citadas em `04-estrategia-de-testes.md`.
-- `adr/` (ADR 0001 a 0012) e `governance/HISTORICO-E-DECISOES.md` (DEC-001 a DEC-032).
+- `adr/` (ADR 0001 a 0013) e `governance/HISTORICO-E-DECISOES.md` (DEC-001 a DEC-034).

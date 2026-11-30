@@ -25,7 +25,7 @@ A `v0.1.0` ainda não foi publicada (tag, release e visibilidade pública penden
 
 - `README.md` (inglês) e `README.pt-BR.md`.
 - `docs/01` a `docs/08`: visão e requisitos, arquitetura, design detalhado, estratégia de testes, segurança e ameaças, observabilidade e operação, guia de desenvolvimento, roadmap e riscos.
-- ADRs 0001 a 0012 e índice em `docs/adr/README.md`; `docs/governance/HISTORICO-E-DECISOES.md`.
+- ADRs 0001 a 0013 e índice em `docs/adr/README.md`; `docs/governance/HISTORICO-E-DECISOES.md`.
 - `CONTRIBUTING.md`, `SECURITY.md` e licença MIT (2026, Leonardo Lima).
 
 **Painel (30/11/2026)**
@@ -42,7 +42,7 @@ A `v0.1.0` ainda não foi publicada (tag, release e visibilidade pública penden
 
 - k6 em Docker (US-009, RF-016, ADR 0009): script fixo `k6/scenarios/compare.js`, igual em polling e em eventos, com parâmetros numéricos validados por faixas de segurança; serviços `k6` e `k6-compare` no perfil `tools` do Compose (contêiner somente leitura, sem capacidades e sem novos privilégios); medição por deltas de `/metrics`; entrega medida só no polling (no modo eventos, `n/d`); resultados indicativos em `results/k6/`. Atalhos `make load`, `make load-compare` e `make test-k6`; 14 testes da lógica em `k6/test`.
 - `compose.yaml` na raiz (RF-017, ADR 0010): `docker compose up -d --build --wait` sobe a stack sem `make` e sem `.env`. Variáveis `K6_VERSION`, `K6_UID` e `K6_GID` no `.env.example`.
-- Testes de layout (sem rolagem em duas resoluções e dois temas), acessibilidade (axe), CSP e orçamento de bundle (JavaScript inicial até 130 kB gzip e CSS inicial até 8 kB gzip, medidos em 106,17 kB e 5,38 kB); `.map` fora da imagem do painel.
+- Testes de layout (sem rolagem em duas resoluções e dois temas), acessibilidade (axe), CSP e orçamento de bundle (JavaScript inicial até 130 kB gzip e CSS inicial até 8 kB gzip, medidos em 114,75 kB e 5,61 kB); `.map` fora da imagem do painel.
 
 ### Changed
 
@@ -51,10 +51,12 @@ A `v0.1.0` ainda não foi publicada (tag, release e visibilidade pública penden
 - Porta publicada do painel: 8080 passa a 8090 (conflito com outro serviço local).
 - `.gitignore` organizado por categoria; só `results/example-report.*` e `.env.example` continuam versionados entre os arquivos gerados e de configuração local.
 - ADR 0009 reescrito: o serviço `loadlab` e a tela `/carga` foram **cancelados** antes de qualquer código (decisão do dono, 30/11/2026); o k6 em linha de comando é a decisão vigente.
-- Documentação de testes com contagens reais (889 testes automatizados: 644 unitários, 76 de integração da API, 28 do bench, 10 de contrato, 14 do k6 e 117 E2E, sendo 115 do script `test` e 2 operacionais) e catálogo de IDs por arquivo.
+- Documentação de testes com contagens reais (950 testes automatizados: 690 unitários, 76 de integração da API, 28 do bench, 10 de contrato, 14 do k6 e 132 E2E, sendo 130 do script `test` e 2 operacionais) e catálogo de IDs por arquivo.
 
 ### Fixed
 
+- Perda de dados ao trocar de tela: ao iniciar o "Gerar carga" em `/telemetry` e navegar para outra rota, o histórico da telemetria zerava e a carga era cancelada, e com a aba do navegador oculta a carga parava e a coleta pausava. A coleta e a carga passaram para uma sessão acima das rotas (`SessionProvider`, ADR 0013), com indicador global de carga no cabeçalho e o Parar em todas as rotas; as preferências de visualização também sobrevivem; o motivo de parada "aba oculta" foi removido. Os feeds de `/polling`, `/events` e `/comparacao` continuam por página, por desenho, e o F5 limpa o histórico (só memória).
+- Falso alarme permanente: os estados "conexões derrubadas" e "recusadas (503)" usavam o total acumulado desde o início da API, e uma única derrubada deixava o painel "Degradado" para sempre. Passaram a usar o aumento nos últimos 60 s (regra geral: contador acumulado vira estado por janela, gauge por valor instantâneo); os totais "desde o início da API" são só informativos.
 - E2E-008a e E2E-008b passaram a contar só as requisições que a própria página envia, e não o cursor global da API, que outro escritor também move.
 
 ### Security

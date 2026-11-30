@@ -775,6 +775,14 @@ Regra no banco (`dbKindFor`, por nome da consulta da 7.1): `tickets.snapshot` é
 
 Métricas que carregam o rótulo: `db_queries_total{op,kind}`, `http_requests_total{method,route,status,kind}` e `http_request_duration_seconds{method,route,status,kind}`. A soma sem `kind` é igual à de antes do rótulo (IT-015 verifica que os totais por `op` não mudaram).
 
+### 7.10 Estados por janela, não por total acumulado (ADR 0007, RN-012)
+
+Um contador da API só cresce; usá-lo como estado faz **um** evento deixar o painel "Degradado" para sempre. Por isso:
+
+- **Contador acumulado → aumento em janela recente.** `domain/telemetry.ts` deriva por coleta `droppedDelta` (conexões derrubadas por `slow` e `error`; `shutdown` fica de fora, é encerramento esperado) e `rejectedDelta` (recusadas com 503) como o aumento entre duas coletas, seguro contra reinício do contador (um reinício vira "sem dado", nunca um aumento negativo). `domain/thresholds.ts` calcula o estado por `sumRecent(60 s) > 0` (limiares `sseDroppedLastMinute` e `sseRejectedLastMinute`, origem `presentation`: **não há alerta correspondente em `alerts.yml`**; segue o padrão de `PublishErrors`, `increase(...[1m]) > 0`).
+- **Gauge → valor instantâneo.** `sse_clients_connected`, preenchimento do buffer de replay e espera no pool.
+- Na aba "Erros", as linhas "Conexões derrubadas · 1 min" e "Conexões recusadas (503) · 1 min" decidem o estado; as linhas `dropped-total` e `rejected-total` ("desde o início da API") são informativas e não têm estado. "Replay sem reset" é cumulativo, sem estado, e o tooltip diz isso. Taxa de 5xx, fan-out e lag p95 já usam janela.
+
 ## 8. Configuração por variáveis de ambiente
 
 Todas têm padrão; valores inválidos fazem o processo falhar na partida com mensagem objetiva (UT-020). O arquivo `.env.example` replica esta tabela.
@@ -971,13 +979,45 @@ O controle "Gerar carga" usa o domínio puro `apps/web/src/domain/demoLoad.ts` (
 | `MAX_TOTAL_WRITES` | 100000 | Teto de escritas por execução (a 2.500/s, 60 s seriam 150.000 tickets no banco do laboratório); ao atingir, a execução termina sozinha com o motivo `limit` e o resumo diz "limite de 100.000 escritas" |
 | `RATE_AVERAGE_MS` | 2000 | Janela da média móvel da taxa efetiva mostrada ao vivo |
 | `LOW_RATE_SHARE`, `HINT_AFTER_MS` | 0,8 e 3000 | Efetivo abaixo de 80% do pedido por mais de 3 s mostra a dica de limite (anunciada uma vez por execução) |
-| `CATCH_UP_MS` | 250 | Dívida de um relógio parado (temporizador limitado) além disso é perdoada, sem rajada e sem contar descarte |
+| `CATCH_UP_MS` | 250 | Com a aba **visível**, a dívida de um relógio parado além disso é perdoada, sem rajada e sem contar descarte |
+| `HIDDEN_CATCH_UP_MS` | 60000 (= `MAX_DURATION_MS`) | Com a aba **oculta** (`isHidden`), o atraso de um temporizador estrangulado é recuperado até esse limite, no máximo os slots livres de requisições em voo por chamada, sem descartar o devido: a média continua a pedida, e os tetos de voo, de escritas e de taxa não são ultrapassados |
+| `SUMMARY_MS`, `INDICATOR_END_MS` | 8000 e 4000 | Quanto tempo o resumo de uma carga encerrada fica no controle, e quanto fica no indicador do cabeçalho (`domain/telemetryPrefs.ts`) |
 | `MAX_CONSECUTIVE_ERRORS` | 3 | Falhas seguidas (rede ou 5xx) que encerram a execução; um 4xx não é falha do servidor e não conta |
 | `POST_SHARE` | 0,7 | Fatia de `POST`; o resto é `PATCH` de `priority` ou `description` (50% cada), só em tickets criados na própria execução; sem ticket criado, a escrita vira `POST` |
 
-Ritmo: a cada tique de 25 ms o planejador calcula quantas escritas já eram devidas (`⌊t × taxa⌋ + 1 − emitidas`), sem acumular rajada. Motivos de término: `finished`, `stopped` (botão ou taxa zero), `errors`, `hidden` (aba oculta), `unmounted` e `limit` (100.000 escritas). A tela mostra "pedido X/s · efetivo Y/s" ao vivo (`data-testid` `demo-load-requested`, `demo-load-effective`, `demo-load-rates`, `demo-load-time` e `demo-load-hint`); o resumo diz "pedido X/s · efetivo Y/s · N enviadas · D descartadas · E com erro". O que o navegador não consegue enviar é **descartado e contado**, nunca enfileirado; o pedido de 2.500/s resultou, em 4 s, em 1.073/s efetivos, 4.342 enviadas e 5.728 descartadas, sem erros.
+Ritmo: a cada tique de 25 ms o planejador calcula quantas escritas já eram devidas (`⌊t × taxa⌋ + 1 − emitidas`), sem acumular rajada. Motivos de término: `finished`, `stopped` (botão ou taxa zero), `errors`, `unmounted` e `limit` (o motivo `hidden` foi removido: a aba oculta não encerra mais a execução, ver 8.7) (100.000 escritas). A tela mostra "pedido X/s · efetivo Y/s" ao vivo (`data-testid` `demo-load-requested`, `demo-load-effective`, `demo-load-rates`, `demo-load-time` e `demo-load-hint`); o resumo diz "pedido X/s · efetivo Y/s · N enviadas · D descartadas · E com erro". O que o navegador não consegue enviar é **descartado e contado**, nunca enfileirado; o pedido de 2.500/s resultou, em 4 s, em 1.073/s efetivos, 4.342 enviadas e 5.728 descartadas, sem erros.
 
 As escritas usam `fetch` direto para a API, **não** o cliente HTTP contado do painel; por isso não entram nos contadores de polling e eventos de `/comparacao` (US-008-CA-04, verificado em E2E-008c). Não há `style` em linha (CSP).
+
+### 8.7 Sessão do shell: coleta e carga acima das rotas (ADR 0013)
+
+O `SessionProvider` (`apps/web/src/app/SessionProvider.tsx`) é montado no `Layout`, **acima do `Outlet`**, e é dono de **uma** coleta de telemetria (`useTelemetry`) e de **uma** execução da carga de demonstração (`useDemoLoad`). Os contextos (`apps/web/src/lib/session.ts`) entregam esse estado às telas; trocar de rota desmonta a página, não a sessão.
+
+```mermaid
+stateDiagram-v2
+  [*] --> coletando: shell montado (primeira renderização)
+  coletando --> coletando: rota muda (a página desmonta, a sessão não)
+  coletando --> coletando: aba oculta (continua; o navegador pode estrangular o temporizador)
+  coletando --> coleta_imediata: aba volta a ficar visível
+  coleta_imediata --> coletando
+  state "carga" as carga {
+    [*] --> ociosa
+    ociosa --> em_andamento: Iniciar (só pelo usuário)
+    em_andamento --> resumo: 60 s, 100.000 escritas, 3 erros ou Parar
+    resumo --> ociosa: SUMMARY_MS (8 s) no controle; INDICATOR_END_MS (4 s) no cabeçalho
+  }
+  coletando --> [*]: recarregar a página (F5): tudo em memória é perdido
+```
+
+| O que vive na sessão | Detalhe |
+| --- | --- |
+| Coleta de `/metrics` | Roda continuamente em todas as rotas, com a aba visível ou oculta; barata, não toca o banco e fica fora dos contadores dos painéis. Há coleta imediata ao voltar a aba. Efeito aceito: um scrape a cada `VITE_TELEMETRY_INTERVAL_MS` (2 s) em todas as rotas |
+| Histórico | Buffer circular de 15 minutos, em memória; só o recarregamento da página o limpa. `data-points` em `telemetry-page` expõe o número de pontos |
+| Preferências de visualização | Janela (`1m`, `5m`, `15m`), eixo (relativo ou relógio), pausa e aba de Detalhes (`TelemetryPrefs`, padrão `5m`, relativo, `latency`) |
+| Preferências da carga | Intensidade escolhida (`LoadPrefs.choice`), última taxa e **último texto válido** do campo personalizado (um texto inválido no meio da edição não é guardado) |
+| Execução da carga | Uma só, compartilhada entre `/telemetry` e `/comparacao`; o indicador global do cabeçalho (`LoadIndicator`, `data-testid` `load-indicator`, `load-indicator-text`, `load-indicator-stop`, `load-indicator-live`) mostra "Carga em andamento · pedido X/s · efetivo Y/s · N s restantes" e o Parar, em todas as rotas; abaixo de 1280 px só o tempo restante e o Parar |
+
+O que **não** vive na sessão, por desenho: os feeds de `/polling`, `/events` e `/comparacao` (tickets, contadores e entrega medem "enquanto o painel está aberto"; ligar o polling em segundo plano distorceria a comparação). O aria-live só anuncia início, fim, erro e a dica de limite da execução em primeiro plano, nunca uma execução em segundo plano.
 
 ## 9. Metodologia do benchmark (ADR 0005)
 

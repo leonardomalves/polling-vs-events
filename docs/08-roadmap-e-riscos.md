@@ -34,7 +34,7 @@ Conteúdo entregue em 29 e 30/11/2026 (commits `3cd437b` a `531a948`):
 | 3 | `make bench` gera `results/report.md` com parâmetros, hardware e vereditos de RNF-001 e RNF-002 | **Feito** | `results/example-report.md` versionado: 6 de 6 execuções válidas, redução de 96,1% (RNF-001 PASS), P95 de entrega de 45 ms no modo eventos (RNF-002 PASS), em Intel i7-10700F, Docker Desktop (WSL2) |
 | 4 | CI verde na `main` com os nove jobs; cobertura do domínio ≥ 70% | **Bloqueado** (cobertura: feita) | Cobertura local: API 93,67%, web 98,96%, bench 100% de instruções. O CI do GitHub **nunca rodou**: os jobs foram bloqueados por falha de pagamento ou limite de gastos da conta (AD-18) |
 | 5 | README com diagrama e print do resultado; seção "a medir" substituída por números do relatório | Em andamento | Capturas de tela geradas em `docs/img/`; o README é atualizado à parte. Conferir antes do release |
-| 6 | ≥ 2 ADRs (entregues 12) e `HISTORICO-E-DECISOES.md` atualizado | **Feito** | `docs/adr/` (0001 a 0012) e `docs/governance/` |
+| 6 | ≥ 2 ADRs (entregues 13) e `HISTORICO-E-DECISOES.md` atualizado | **Feito** | `docs/adr/` (0001 a 0013) e `docs/governance/` |
 | 7 | Frase do caso real de produção confirmada (AD-01) ou removida | **Pendente** | AD-01 aberta: a métrica e o período do 99,9% não foram definidos. Sem resposta, a frase sai do README |
 | 8 | Tag `v0.1.0` publicada e repositório fixado no perfil | **Pendente** | O repositório está privado (AD-17) e o CI nunca rodou (AD-18) |
 
@@ -48,7 +48,7 @@ Ordem sugerida. Nada aqui foi marcado como feito sem evidência.
 | --- | --- | --- | --- |
 | 1 | Resolver o bloqueio de cobrança da conta do GitHub e executar o CI (AD-18) | Pendente | Sem isso não há badge verde nem evidência de CI para RNF-003 e RNF-006 |
 | 2 | CI verde na `main`: `lint`, `typecheck`, `unit`, `integration`, `contract`, `build`, `e2e`, `bench-ci`, `security` | Pendente | Reexecutar também o CodeQL; avaliar a calibração dos limiares de `bench-ci` (D-12) |
-| 3 | Reexecutar o `pnpm --filter @pve/e2e run test` completo (115 testes) e o `test:ops` (2) contra a stack e guardar a saída | Pendente | Último registro: 115 E2E verdes (duas execuções seguidas) e 2 de `test:ops` verdes, em 30/11/2026 (local); falta a execução no CI do GitHub (AD-18) |
+| 3 | Reexecutar o `pnpm --filter @pve/e2e run test` completo (130 testes) e o `test:ops` (2) contra a stack e guardar a saída | Pendente | Último registro: 130 E2E verdes (duas execuções seguidas) e 2 de `test:ops` verdes, em 30/11/2026 (local); falta a execução no CI do GitHub (AD-18) |
 | 4 | Rodar o gitleaks no histórico completo (ST-007) | Pendente | Não executado localmente |
 | 5 | Confirmar ou retirar a frase do 99,9% do caso real (AD-01) | Pendente | `[A DEFINIR: Léo]` |
 | 6 | README em inglês e em português com capturas de tela de `docs/img/`, diagrama e números do `results/example-report.md` | Em andamento | Fora deste documento; conferir que os números do README batem com o relatório de referência |

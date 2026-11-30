@@ -1,7 +1,7 @@
 # 05. Segurança e ameaças
 
 Versão 0.2 (30/11/2026) · Autor: Leonardo Lima. Requisito de referência: RNF-004 em [`01-visao-e-requisitos.md`](01-visao-e-requisitos.md).
-A versão 0.2 acrescenta as ameaças T-17 a T-23 (k6, carga de demonstração, Compose da raiz, CSP e fontes, `x-pve-kind`, `.gitignore`) e atualiza o checklist com o estado real.
+A versão 0.2 acrescenta as ameaças T-17 a T-24 (k6, carga de demonstração, Compose da raiz, CSP e fontes, `x-pve-kind`, `.gitignore`) e atualiza o checklist com o estado real.
 
 ## 1. Postura e escopo
 
@@ -32,7 +32,7 @@ Ativos protegidos, em ordem de importância para o projeto:
 | Prometheus, Grafana, exporters, cAdvisor | `127.0.0.1` (Prometheus e Grafana) e rede interna (demais) | Grafana com visualizador anônimo e senha de admin de desenvolvimento, só local |
 | Socket do Docker no `pve-bench` | Montado só no perfil `bench` | Perfil opt-in; uso restrito a `GET .../stats`; ver T-12 |
 | Contêineres do k6 (`k6`, `k6-compare`) | Perfil `tools`, só sob demanda; sem porta publicada; falam com a API pela rede interna | Somente leitura, `cap_drop: [ALL]`, `no-new-privileges`, usuário sem privilégios, script montado só leitura, faixas validadas; ver T-17 e T-18 |
-| Carga de demonstração no navegador | Página `/telemetry` e `/comparacao`, só após clique | Teto de pedido de 2.500 escritas/s (efetivo medido: cerca de 1.050 a 1.100/s), 100.000 escritas e 60 s por execução, 64 em voo, 3 erros param; limite só no cliente; ver T-20 |
+| Carga de demonstração no navegador | Página `/telemetry` e `/comparacao`, só após clique; a execução e a coleta de `/metrics` pertencem à sessão (ADR 0013) e sobrevivem à troca de rota e à aba oculta, com o Parar no cabeçalho de qualquer rota | Teto de pedido de 2.500 escritas/s (efetivo medido: cerca de 1.050 a 1.100/s), 100.000 escritas e 60 s por execução, 64 em voo, 3 erros param; limite só no cliente; ver T-20 e T-24 |
 | `compose.yaml` da raiz e senhas de desenvolvimento | `include` do `infra/docker-compose.yml`; padrões `${VAR:-padrão}` públicos | Portas só em `127.0.0.1`; aviso de laboratório local; ver T-19 |
 | Cabeçalho `x-pve-kind` | `GET /tickets?since=` | Lista fechada, só `resync` aceito; ver T-22 |
 | Fontes e scripts do front | Servidos pelo nginx da mesma origem | CSP com `font-src 'self'` e `script-src 'self'`; fontes auto-hospedadas; ver T-21 |
@@ -68,8 +68,9 @@ Notação: **Prob.** e **Impacto** em A (alto), M (médio), B (baixo), avaliados
 | T-21 | Tampering / Information disclosure | Script ou fonte carregado de outra origem executa código na página ou vaza o uso; fonte ou dependência de fonte comprometida | Navegador do operador | B | M | CSP `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `font-src 'self'`, sem `unsafe-inline`; fontes Inter e IBM Plex Mono **auto-hospedadas** (pacotes `@fontsource`, licença OFL, só o subconjunto latino) e copiadas para a imagem, sem Google Fonts; tema aplicado por script externo (`theme-init.js`), sem script em linha; `.map` bloqueado no nginx e proibido na imagem; teste de CSP e de origem em E2E | E2E-A11Y |
 | T-22 | Tampering | Cliente envia valores arbitrários em `x-pve-kind` para inflar a cardinalidade das métricas ou falsear o tipo de uma requisição | Prometheus, painel | M | B | Lista fechada de cinco valores; só `resync` é aceito do cliente, e apenas em `GET /tickets` com `since`; qualquer outro valor é ignorado e a derivação prevalece; a rota usa o padrão (`/tickets/:id`), não o caminho real. Risco residual: um cliente pode se declarar `resync` e deslocar contagem entre `poll` e `resync` (sem efeito na resposta) | UT-090, IT-015 |
 | T-23 | Information disclosure | Segredo, resultado local ou arquivo gerado é versionado por engano (`.env`, chaves, `results/raw`, saídas do k6) | Todos | B | A | `.gitignore` por categoria: `.env` e `.env.*` (exceto `.env.example`), `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.crt`, `*.cer`, `secrets/`; `results/*` ignorado, versionando só `example-report.*`; cobertura, builds e traços de teste ignorados; gitleaks no CI (ainda não executado, AD-18). Verificado em 30/11/2026: `git check-ignore` confirma `.env`, `results/k6/` e `results/raw/` ignorados e `git ls-files` lista só `.env.example` e `results/example-report.*` | ST-007 (pendente de execução) |
+| T-24 | Denial of service / Information disclosure | A carga de demonstração sobrevive à troca de rota e à aba oculta (ADR 0013): uma execução esquecida em segundo plano continua escrevendo; a coleta de `/metrics` agora roda em todas as rotas | API, PostgreSQL, laboratório | B | B | Continua sendo **ação do usuário**: nunca começa sozinha; dura no máximo 60 s e 100.000 escritas e termina sozinha; uma execução por vez; 3 erros seguidos a encerram; o indicador do cabeçalho mostra "Carga em andamento · pedido X/s · efetivo Y/s · N s restantes" e o **Parar** em todas as rotas (acessível por teclado); o aria-live não anuncia uma execução em segundo plano. A coleta é leve (um `GET /metrics` a cada 2 s), não toca o banco e fica fora dos contadores dos painéis; o histórico fica só em memória (F5 limpa) e nada é gravado em `localStorage` nem `sessionStorage`, exceto a preferência de tema | UT-101, E2E-009a a E2E-009f |
 
-#### Matriz das ameaças novas (T-17 a T-23)
+#### Matriz das ameaças novas (T-17 a T-24)
 
 Posição por probabilidade e impacto da tabela acima (B = 0,2; M = 0,5; A = 0,8). Serve para priorizar a revisão, não é cálculo de risco (T-17 e T-20 foram deslocadas levemente para não se sobreporem).
 
@@ -89,6 +90,7 @@ quadrantChart
   T-21 CSP e fontes: [0.2, 0.5]
   T-22 x-pve-kind: [0.5, 0.2]
   T-23 segredos no Git: [0.2, 0.8]
+  T-24 carga em segundo plano: [0.2, 0.2]
 ```
 
 ## 4. Controles detalhados

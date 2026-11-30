@@ -83,6 +83,7 @@ O `make bench` zera a tabela de tickets e usa o socket do Docker (perfil `bench`
 - **Código:** TypeScript estrito; domínio sem I/O (relógio e aleatoriedade injetados); sem ORM (ADR 0006); sem `dangerouslySetInnerHTML`; sem estilo em linha (a CSP não permite).
 - **Documentação:** português do Brasil com acentuação correta; datas em DD/MM/AAAA; links relativos; diagramas em Mermaid; todo número com a fonte (comando ou arquivo); o que não foi verificado vira `[A DEFINIR: Léo]` ou "não verificado", nunca um valor suposto.
 - **Cabeçalho de arquivo:** todo arquivo-fonte de primeira parte traz o cabeçalho com autor, projeto, arquivo, descrição e copyright (modelo nos arquivos existentes).
+- **Estados de indicador:** contador acumulado vira estado pelo aumento em janela recente; gauge pelo valor instantâneo (RN-012). Estado que deve sobreviver à troca de rota vive na sessão do shell (ADR 0013), não na página.
 - **Testes:** nome do teste com o ID do catálogo quando houver (`docs/04-estrategia-de-testes.md`); sem `sleep` fixo; um teste E2E julga o efeito da própria página, não o estado global compartilhado da API (caso do E2E-008).
 - **Marca:** os documentos e as telas do projeto usam a marca KREV.
 
