@@ -1,0 +1,68 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        ActivityIndicator.module.css
+ * @description Styles of the compact activity indicator of the shell header: one line that fits the 48 px header, with the details dropped on narrow windows (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .indicator {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    height: 32px;
+    padding: 0 var(--space-1) 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: var(--text-meta);
+    white-space: nowrap;
+  }
+  .indicator[data-state='done'] {
+    padding-right: var(--space-2);
+    color: var(--muted);
+  }
+  .mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--level-ok);
+  }
+  .indicator[data-state='done'] .mark {
+    color: var(--muted);
+  }
+  .text {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .label {
+    font-weight: var(--weight-semibold);
+  }
+  .detail {
+    color: var(--muted);
+  }
+  /* narrow windows: keep the label, the time left and the button */
+  @media (max-width: 1279px) {
+    .detail:not([data-essential='true']) {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .indicator[data-state='busy'] .mark {
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}

@@ -22,10 +22,14 @@ import {
   formatRate,
   summaryLine,
   HINT_AFTER_MS,
+  CATCH_UP_MS,
+  HIDDEN_CATCH_UP_MS,
   MIN_CUSTOM_RATE,
   parseCustomRate,
   createDemoLoad,
   describeSummary,
+  outcomeLead,
+  formatSent,
   effectiveDuration,
   effectiveRate,
   formatRemaining,
@@ -269,14 +273,14 @@ describe('errors and limits in flight (UT-094 to UT-096)', () => {
     );
   });
 
-  it('stop, hidden tab and unmount end the run once, keeping the first reason', () => {
+  it('stop and unmount end the run once, keeping the first reason', () => {
     const c = clock();
     const load = createDemoLoad({ perSecond: 5, now: c.now, random: seeded(1) });
     load.next(0);
-    load.stop('hidden');
+    load.stop('unmounted');
     load.stop('stopped');
     expect(load.isRunning()).toBe(false);
-    expect(load.summary()).toMatchObject({ reason: 'hidden', sent: 1 });
+    expect(load.summary()).toMatchObject({ reason: 'unmounted', sent: 1 });
     expect(load.next(0)).toEqual([]);
     const idle = createDemoLoad({ perSecond: 0, now: c.now, random: seeded(1) });
     expect(idle.isRunning()).toBe(false);
@@ -322,9 +326,16 @@ describe('texts (UT-097)', () => {
     );
     expect(describeSummary({ ...s, reason: 'stopped' })).toContain('Carga interrompida');
     expect(describeSummary({ ...s, reason: 'errors' })).toContain('parada após 3 erros seguidos');
-    expect(describeSummary({ ...s, reason: 'hidden' })).toContain('aba oculta');
     expect(describeSummary({ ...s, reason: 'unmounted' })).toContain('cancelada');
     expect(describeSummary({ ...s, reason: 'limit' })).toContain('limite de 100.000 escritas');
+  });
+
+  it('gives the short outcome of the header: the lead and the count sent', () => {
+    const s = { ...base, sent: 1740, failed: 0, dropped: 12, reason: 'finished' as const };
+    expect(outcomeLead(s)).toBe('Carga concluída');
+    expect(outcomeLead({ ...s, reason: 'stopped' })).toBe('Carga interrompida');
+    expect(outcomeLead({ ...s, reason: 'errors' })).toBe('Carga parada');
+    expect(formatSent(s)).toBe('1.740 enviadas');
   });
 
   it('formats rates whole from 10/s and with one decimal below', () => {
@@ -430,5 +441,142 @@ describe('effective rate, drops, total cap and the hint (UT-099)', () => {
     const s = load.summary();
     // the catch-up is bounded by a quarter of a second of writes, not twenty seconds
     expect((s?.sent ?? 0) + (s?.dropped ?? 0)).toBeLessThanOrEqual(251);
+  });
+});
+
+describe('pacing with a hidden tab (visibility and clock injected)', () => {
+  function hiddenLoad(perSecond: number, extra: { maxInFlight?: number; maxTotal?: number } = {}) {
+    const c = clock();
+    const state = { hidden: false };
+    const load = createDemoLoad({
+      perSecond,
+      now: c.now,
+      random: seeded(3),
+      isHidden: () => state.hidden,
+      ...extra,
+    });
+    return { c, state, load };
+  }
+
+  it('a visible tab forgives a stalled clock: after the stall only the short catch-up is sent', () => {
+    const { c, load } = hiddenLoad(100);
+    load.next(0);
+    c.advance(10_000); // a frozen page for 10 s
+    const burst = load.next(0).length;
+    expect(burst).toBeLessThanOrEqual(Math.ceil((100 * CATCH_UP_MS) / 1000) + 1);
+    expect(load.summary()).toBeNull();
+    c.advance(1000);
+    expect(load.next(0).length).toBeLessThanOrEqual(101); // no backlog left behind
+  });
+
+  it('a hidden tab recovers the delay of a throttled timer, so the average stays the requested one', () => {
+    const { c, state, load } = hiddenLoad(5);
+    state.hidden = true;
+    let total = load.next(0).length;
+    // the timer wakes up once per second only
+    for (let i = 0; i < 20; i++) {
+      c.advance(1000);
+      total += load.next(0).length;
+    }
+    // 20 s at 5/s, plus the one of t=0
+    expect(total).toBe(101);
+    expect(load.summary()).toBeNull();
+    expect(load.isRunning()).toBe(true);
+  });
+
+  it('recovers a long throttled sleep (one wake-up per 10 s) without dropping anything', () => {
+    const { c, state, load } = hiddenLoad(20);
+    state.hidden = true;
+    let total = load.next(0).length;
+    for (let i = 0; i < 3; i++) {
+      c.advance(10_000);
+      // 200 writes are due but one call sends at most the 64 slots: the answers free them and the
+      // page calls again (the hook paces on every completed request while hidden)
+      let batch = load.next(0).length;
+      expect(batch).toBe(MAX_IN_FLIGHT);
+      while (batch > 0) {
+        total += batch;
+        batch = load.next(0).length;
+      }
+    }
+    expect(total).toBe(20 * 30 + 1);
+    expect(load.summary()).toBeNull();
+  });
+
+  it('recovers only what the in-flight ceiling lets through and keeps the rest due, never dropped', () => {
+    const { c, state, load } = hiddenLoad(1000, { maxInFlight: 10 });
+    state.hidden = true;
+    load.next(0);
+    c.advance(5000); // 5,000 writes became due while the timer slept
+    const first = load.next(0);
+    expect(first).toHaveLength(10); // bounded by the free slots
+    expect(load.next(10)).toEqual([]); // all slots busy: nothing is sent, nothing is dropped
+    expect(load.next(4)).toHaveLength(6);
+    for (const w of first) load.report(w, { ok: true });
+    expect(load.summary()).toBeNull();
+    // finishing the run reports no drop for the recovered debt
+    load.stop('stopped');
+    expect(load.summary()?.dropped).toBe(0);
+  });
+
+  it('never sends more than the total ceiling, even recovering a large debt', () => {
+    const { c, state, load } = hiddenLoad(2500, { maxTotal: 300, maxInFlight: 1000 });
+    state.hidden = true;
+    load.next(0);
+    c.advance(30_000);
+    const out = load.next(0);
+    expect(out.length + 1).toBeLessThanOrEqual(300);
+    c.advance(1000);
+    load.next(0);
+    expect(load.summary()?.reason).toBe('limit');
+    expect(load.summary()?.sent).toBe(300);
+  });
+
+  it('the debt is bounded by the run: the recovery window never exceeds the duration ceiling', () => {
+    expect(HIDDEN_CATCH_UP_MS).toBe(MAX_DURATION_MS);
+    const { c, state, load } = hiddenLoad(10);
+    state.hidden = true;
+    load.next(0);
+    c.advance(MAX_DURATION_MS - 1);
+    expect(load.next(0).length).toBeLessThanOrEqual(10 * 60 + 1);
+  });
+
+  it('the first call after the tab becomes visible still recovers, then the forgiving rule is back', () => {
+    const { c, state, load } = hiddenLoad(5);
+    state.hidden = true;
+    let total = load.next(0).length;
+    c.advance(8000);
+    state.hidden = false; // the user came back before the throttled timer woke up
+    total += load.next(0).length;
+    expect(total).toBe(8 * 5 + 1);
+    c.advance(10_000); // a stall of a visible page is forgiven again
+    expect(load.next(0).length).toBeLessThanOrEqual(Math.ceil((5 * CATCH_UP_MS) / 1000) + 1);
+  });
+
+  it('property: whatever the wake-up pattern, a hidden run never exceeds rate x time, the ceilings or the slots', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 300 }),
+        fc.array(fc.integer({ min: 1, max: 20_000 }), { minLength: 1, maxLength: 12 }),
+        fc.integer({ min: 0, max: 80 }),
+        (rate, steps, inFlight) => {
+          const { c, state, load } = hiddenLoad(rate);
+          state.hidden = true;
+          let total = load.next(inFlight).length;
+          for (const step of steps) {
+            c.advance(step);
+            const out = load.next(inFlight);
+            expect(out.length).toBeLessThanOrEqual(Math.max(0, MAX_IN_FLIGHT - inFlight));
+            total += out.length;
+            const elapsed = Math.min(
+              steps.reduce((a, b) => a + b, 0),
+              MAX_DURATION_MS,
+            );
+            expect(total).toBeLessThanOrEqual((rate * elapsed) / 1000 + 1 + rate);
+            expect(total).toBeLessThanOrEqual(MAX_TOTAL_WRITES);
+          }
+        },
+      ),
+    );
   });
 });

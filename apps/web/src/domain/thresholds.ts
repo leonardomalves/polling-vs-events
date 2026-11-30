@@ -60,6 +60,28 @@ export const THRESHOLDS = {
     origin: 'alerts.yml',
     source: 'alerts.yml PublishErrors (increase over 1 minute > 0)',
   },
+  /**
+   * Connections dropped (slow or error) in the last minute. There is NO matching rule in alerts.yml: it is a
+   * presentation choice that follows the pattern of PublishErrors (increase over 1 minute > 0). The totals
+   * since the API started stay informative only (details tab "Erros"), never a state.
+   */
+  sseDroppedLastMinute: {
+    attentionAbove: 0,
+    origin: 'presentation',
+    source:
+      'presentation choice (no alert in alerts.yml), same pattern as PublishErrors: increase over 1 minute > 0',
+  },
+  /**
+   * Connections refused for capacity (503) in the last minute. Like the drops, there is NO matching rule in
+   * alerts.yml: a presentation choice that follows the pattern of PublishErrors (increase over 1 minute > 0).
+   * The total since the API started is informative only.
+   */
+  sseRejectedLastMinute: {
+    attentionAbove: 0,
+    origin: 'presentation',
+    source:
+      'presentation choice (no alert in alerts.yml), same pattern as PublishErrors: increase over 1 minute > 0',
+  },
   /** docs/06 SLO-04: 5xx rate below 0.1%; the critical limit (1%) is a dashboard choice. */
   httpErrorPct: {
     attentionAbove: 0.1,
@@ -137,12 +159,8 @@ export function levelsFor(points: readonly TelemetryPoint[]): Record<StatId, Lev
   const plain = (x: number | null | undefined): Level =>
     x === null || x === undefined ? 'unknown' : 'ok';
   const errorsMinute = sumRecent(points, 'publishErrorsDelta', 60_000);
-  const dropped =
-    v === undefined
-      ? null
-      : v.droppedSlow === null && v.droppedError === null
-        ? null
-        : (v.droppedSlow ?? 0) + (v.droppedError ?? 0);
+  const droppedMinute = sumRecent(points, 'droppedDelta', 60_000);
+  const rejectedMinute = sumRecent(points, 'rejectedDelta', 60_000);
   return {
     'http-rps': plain(v?.httpRps),
     'http-p50': plain(v?.httpP50),
@@ -161,14 +179,9 @@ export function levelsFor(points: readonly TelemetryPoint[]): Record<StatId, Lev
     fanout: evaluate(v?.eventsGap ?? null, THRESHOLDS.eventsGap),
     'error-rate': evaluate(v?.httpErrorPct ?? null, THRESHOLDS.httpErrorPct),
     'publish-errors': evaluate(errorsMinute, THRESHOLDS.publishErrorsLastMinute),
-    // drops and rejections are totals since the API started: informative, flagged only when non-zero
-    'sse-dropped': dropped === null ? 'unknown' : dropped > 0 ? 'attention' : 'ok',
-    'sse-rejected':
-      v?.rejectedTotal === null || v?.rejectedTotal === undefined
-        ? 'unknown'
-        : v.rejectedTotal > 0
-          ? 'attention'
-          : 'ok',
+    // drops and rejections: the increase of the last minute; the total since the API started never decides a state
+    'sse-dropped': evaluate(droppedMinute, THRESHOLDS.sseDroppedLastMinute),
+    'sse-rejected': evaluate(rejectedMinute, THRESHOLDS.sseRejectedLastMinute),
     'sse-clients': evaluate(v?.sseClientsPct ?? null, THRESHOLDS.sseCapacityPct),
     'replay-fill': evaluate(v?.replayFillPct ?? null, THRESHOLDS.replayFillPct),
     'replay-floor': plain(v?.replayFloor),

@@ -5,11 +5,11 @@
  *
  * @project     polling-vs-events
  * @file        useDemoLoad.ts
- * @description Runs the demo load: real writes to the API paced by the domain planner, through a client with no request counter, cancelled by an AbortController on stop, hidden tab or unmount.
+ * @description Runs the demo load: real writes to the API paced by the domain planner, through a client with no request counter, cancelled by an AbortController on stop or unmount; a hidden tab does not stop it (the planner recovers the throttled timer).
  *
  * Copyright (c) 2026 Leonardo Lima
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createDemoLoad,
   type DemoLoad,
@@ -46,6 +46,9 @@ export interface DemoLoadControls extends DemoLoadState {
   start(perSecond: number): void;
   stop(): void;
 }
+
+const isHidden = (): boolean =>
+  typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 const JSON_UTF8 = { 'content-type': 'application/json; charset=utf-8', accept: 'application/json' };
 
@@ -92,7 +95,12 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
     progress: 0,
     summary: null,
   });
-  const run = useRef<{ load: DemoLoad; controller: AbortController; timer: number } | null>(null);
+  const run = useRef<{
+    load: DemoLoad;
+    controller: AbortController;
+    timer: number;
+    pace: () => void;
+  } | null>(null);
 
   const finish = useCallback((): void => {
     const current = run.current;
@@ -112,7 +120,7 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
   }, []);
 
   const stopWith = useCallback(
-    (reason: 'stopped' | 'hidden' | 'unmounted'): void => {
+    (reason: 'stopped' | 'unmounted'): void => {
       run.current?.load.stop(reason);
       finish();
     },
@@ -122,7 +130,7 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
   const start = useCallback(
     (perSecond: number): void => {
       if (run.current !== null) return; // one run at a time
-      const load = createDemoLoad({ perSecond, now: Date.now, random: Math.random });
+      const load = createDemoLoad({ perSecond, now: Date.now, random: Math.random, isHidden });
       const controller = new AbortController();
       let inFlight = 0;
       let shownAt = 0;
@@ -138,6 +146,9 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
             })
             .finally(() => {
               inFlight -= 1;
+              // a hidden tab has a throttled timer: the answer of a request wakes the page up, and
+              // that is when the planner hands out what is still due (bounded by the free slots)
+              if (isHidden() && run.current?.load === load) pace();
             });
         }
         if (!load.isRunning()) finish();
@@ -155,17 +166,17 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
         }
       };
       const timer = window.setInterval(pace, tickMs);
-      run.current = { load, controller, timer };
+      run.current = { load, controller, timer, pace };
       pace();
     },
     [baseUrl, finish, tickMs, displayMs],
   );
 
   useEffect(() => {
-    const onVisibility = (): void => {
-      // decision: a hidden tab stops the run (a throttled timer would pace it badly) and says so
-      if (document.visibilityState === 'hidden') stopWith('hidden');
-    };
+    // decision: a hidden tab does NOT stop the run. The browser throttles its timer (1 s or more), and
+    // the planner recovers that delay, so the average stays the requested one. Changing visibility paces
+    // at once, so the planner sees the hidden state (and the first visible call after it recovers too).
+    const onVisibility = (): void => run.current?.pace();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
@@ -176,8 +187,8 @@ export function useDemoLoad(options: DemoLoadOptions): DemoLoadControls {
         run.current = null;
       }
     };
-  }, [stopWith]);
+  }, []);
 
   const stop = useCallback(() => stopWith('stopped'), [stopWith]);
-  return { ...state, start, stop };
+  return useMemo(() => ({ ...state, start, stop }), [state, start, stop]);
 }

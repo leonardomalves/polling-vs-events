@@ -152,7 +152,7 @@ describe('useTelemetry', () => {
     expect(vi.getTimerCount()).toBeLessThanOrEqual(2); // next scrape + the request guard at most
   });
 
-  it('stops while the tab is hidden and collects at once when it is visible again', async () => {
+  it('keeps collecting while the tab is hidden, even with a throttled timer, and scrapes at once when it shows again', async () => {
     const fetchFn = makeFetch((n) => okAt(n));
     const { result } = renderHook(() =>
       useTelemetry({ url: 'http://api.test/metrics', intervalMs: 2000, fetchFn }),
@@ -160,22 +160,46 @@ describe('useTelemetry', () => {
     await flush();
     expect(fetchFn).toHaveBeenCalledTimes(1);
     act(() => setVisibility('hidden'));
-    await flush(30_000);
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    // the browser throttles a hidden tab: here the timer wakes up once per 10 s instead of every 2 s
+    await flush(10_000);
+    await flush(10_000);
+    expect(fetchFn.mock.calls.length).toBeGreaterThanOrEqual(3);
+    const collected = fetchFn.mock.calls.length;
+    expect(result.current.points.length).toBe(collected);
+    expect(result.current.state).toBe('ok');
+    // rates still come from the deltas of the counters, across the longer gap too
+    expect(result.current.points.at(-1)?.v.httpRps).not.toBeNull();
     act(() => setVisibility('visible'));
     await flush();
-    expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(result.current.points).toHaveLength(2);
-    // the gap was dropped as baseline: no rate computed across 30 s of silence
-    expect(result.current.points[1]?.v.httpRps).toBeNull();
+    expect(fetchFn.mock.calls.length).toBe(collected + 1);
+    expect(result.current.points).toHaveLength(collected + 1);
   });
 
-  it('does not start collecting when mounted in a hidden tab', async () => {
+  it('does not overlap a scrape with the immediate one of the visibility change', async () => {
+    let release: (r: Response) => void = () => undefined;
+    let calls = 0;
+    const fetchFn = vi.fn<typeof fetch>(() => {
+      calls++;
+      return calls === 1
+        ? new Promise<Response>((resolve) => (release = resolve))
+        : Promise.resolve(okAt(calls));
+    });
+    renderHook(() => useTelemetry({ url: 'http://api.test/metrics', intervalMs: 2000, fetchFn }));
+    await flush();
+    act(() => setVisibility('hidden'));
+    act(() => setVisibility('visible'));
+    await flush();
+    expect(fetchFn).toHaveBeenCalledTimes(1); // the first one is still in flight
+    release(okAt(1));
+    await flush();
+  });
+
+  it('starts collecting when mounted in a hidden tab', async () => {
     setVisibility('hidden');
     const fetchFn = makeFetch((n) => okAt(n));
     renderHook(() => useTelemetry({ url: 'http://api.test/metrics', intervalMs: 2000, fetchFn }));
     await flush(10_000);
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.calls.length).toBeGreaterThan(1);
   });
 
   it('aborts the request and clears every timer on unmount', async () => {

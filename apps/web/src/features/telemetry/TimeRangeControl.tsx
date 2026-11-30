@@ -9,10 +9,10 @@
  *
  * Copyright (c) 2026 Leonardo Lima
  */
+import type { RangeId, TimeAxis } from '../../domain/telemetryPrefs';
 import { SegmentedControl } from '../../ui';
 
-export type RangeId = '1m' | '5m' | '15m';
-export type TimeAxis = 'relative' | 'absolute';
+export type { RangeId, TimeAxis };
 
 export const RANGES: readonly { id: RangeId; label: string; ms: number }[] = [
   { id: '1m', label: '1 min', ms: 60_000 },

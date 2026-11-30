@@ -220,7 +220,7 @@ test('E2E-TEL-007: /polling and /events keep working and show the delivery KPIs'
     await expect(page.getByTestId('delivery-scoreboard')).toBeVisible();
     await expect(page.getByTestId('stat-delivery-p95')).toBeVisible();
     await expect(page.getByTestId('stat-requests')).toBeVisible();
-    // the counter never includes /metrics scrapes: no scrape happens on these pages
+    // the counter never includes /metrics scrapes (the session scrapes in the background, apart from the panel)
     await expect(page.getByTestId('request-count-metrics')).toHaveCount(0);
   }
 });
@@ -240,4 +240,21 @@ test('E2E-TEL-008: the tabs of the details panel switch by click and by keyboard
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('details-events')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('detail-replay-slo')).toBeVisible();
+});
+
+test('E2E-TEL-009: drops accumulated since the API started never degrade the health; only a drop in the last minute does', async ({
+  page,
+}) => {
+  await page.goto('/telemetry');
+  await waitForHealth(page);
+  // whatever the API accumulated before (for example after a network-failure test), the reasons never cite it
+  await expect(page.getByTestId('attention-strip')).not.toContainText(/derrubad/);
+  await openTelemetryTab(page, 'errors');
+  await expect(page.getByTestId('detail-dropped')).toBeVisible();
+  // the last minute has no drop, whatever the API accumulated before
+  await expect(page.getByTestId('detail-dropped')).toHaveText('0');
+  await expect(page.getByTestId('detail-rejected')).toHaveText('0');
+  await expect(page.getByTestId('detail-rejected-total')).toHaveText(/^\d+$/);
+  // the total is informative only
+  await expect(page.getByTestId('detail-dropped-total')).toHaveText(/^\d+$/);
 });

@@ -12,6 +12,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebConfig } from '../../domain/config';
+import { SessionHarness } from '../../test/session';
 import { FakeEventSource, eventFor, makeTicket, page } from '../../test/helpers';
 import { BenchmarkCard } from './BenchmarkCard';
 import { ComparePage } from './ComparePage';
@@ -28,6 +29,7 @@ const CONFIG: WebConfig = {
 };
 
 let fetchFn: ReturnType<typeof vi.fn<typeof fetch>>;
+const offline: typeof fetch = () => Promise.reject(new Error('telemetry is not under test here'));
 
 async function flush(ms = 0): Promise<void> {
   await act(async () => {
@@ -70,7 +72,11 @@ const options = () => ({
 
 describe('ComparePage', () => {
   it('shows the two panels side by side, each with its own transport and counter', async () => {
-    render(<ComparePage options={options()} />);
+    render(
+      <SessionHarness options={{ telemetryFetchFn: offline }}>
+        <ComparePage options={options()} />
+      </SessionHarness>,
+    );
     await flush();
     act(() => FakeEventSource.last.open());
     const polling = within(screen.getByTestId('panel-polling'));
@@ -92,7 +98,11 @@ describe('ComparePage', () => {
   });
 
   it('creates one ticket with a single POST and counts it in neither panel', async () => {
-    render(<ComparePage options={options()} />);
+    render(
+      <SessionHarness options={{ telemetryFetchFn: offline }}>
+        <ComparePage options={options()} />
+      </SessionHarness>,
+    );
     await flush();
     act(() => FakeEventSource.last.open());
     const events = within(screen.getByTestId('panel-events'));
@@ -115,7 +125,11 @@ describe('ComparePage', () => {
   });
 
   it('keeps a fixed note about the doubled load and the official measurement', async () => {
-    render(<ComparePage options={options()} />);
+    render(
+      <SessionHarness options={{ telemetryFetchFn: offline }}>
+        <ComparePage options={options()} />
+      </SessionHarness>,
+    );
     await flush();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Polling × Eventos');
     expect(document.body.textContent).toContain('a medição oficial é o make bench');
@@ -123,7 +137,11 @@ describe('ComparePage', () => {
   });
 
   it('charts the accumulated requests of both panels on one axis', async () => {
-    render(<ComparePage options={options()} />);
+    render(
+      <SessionHarness options={{ telemetryFetchFn: offline }}>
+        <ComparePage options={options()} />
+      </SessionHarness>,
+    );
     await flush();
     await flush(3000);
     expect(screen.getByTestId('chart-compare-requests')).toBeTruthy();
@@ -133,7 +151,11 @@ describe('ComparePage', () => {
   });
 
   it('has no inline style attribute (CSP)', async () => {
-    const { container } = render(<ComparePage options={options()} />);
+    const { container } = render(
+      <SessionHarness options={{ telemetryFetchFn: offline }}>
+        <ComparePage options={options()} />
+      </SessionHarness>,
+    );
     await flush();
     expect(container.querySelector('[style]')).toBeNull();
   });

@@ -70,9 +70,11 @@ export const INDICATOR_IDS = [
   'sseLagP95',
   'publishErrorsDelta',
   'publishErrorsTotal',
+  'droppedDelta',
   'droppedSlow',
   'droppedError',
   'droppedShutdown',
+  'rejectedDelta',
   'rejectedTotal',
   'sseClients',
   'sseMax',
@@ -196,6 +198,11 @@ const result =
   (l) =>
     l['result'] === name;
 
+/** Sum of two readings where a missing one counts as zero; null only when both are missing. */
+function addKnown(a: number | null, b: number | null): number | null {
+  return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
+}
+
 interface Readings {
   startTime: number | null;
   httpKinds: Record<RequestKindLabel, number | null>;
@@ -208,6 +215,10 @@ interface Readings {
   received: number | null;
   sent: number | null;
   publishErrors: number | null;
+  /** Connections dropped for being slow or failing (`shutdown` is an expected end and stays out). */
+  droppedBad: number | null;
+  /** Connections refused for capacity (503). */
+  rejected: number | null;
   cpu: number | null;
 }
 
@@ -233,6 +244,11 @@ function readings(exp: Exposition): Readings {
     received: sumSamples(exp, 'events_received_total', result('ok')),
     sent: sumSamples(exp, 'sse_events_sent_total'),
     publishErrors: sumSamples(exp, 'events_published_total', result('error')),
+    droppedBad: addKnown(
+      sumSamples(exp, 'sse_clients_dropped_total', reason('slow')),
+      sumSamples(exp, 'sse_clients_dropped_total', reason('error')),
+    ),
+    rejected: sumSamples(exp, 'sse_connections_rejected_total'),
     cpu: gaugeValue(exp, 'process_cpu_seconds_total'),
   };
 }
@@ -336,9 +352,12 @@ export function derivePoint(
     sseLagP95: histogramQuantile(lagWindow, 0.95),
     publishErrorsDelta: p === null ? null : increaseOf(p.publishErrors, c.publishErrors),
     publishErrorsTotal: c.publishErrors,
+    // increase per scrape: a counter reset is "no data" for that point, never a negative number
+    droppedDelta: p === null ? null : increaseOf(p.droppedBad, c.droppedBad),
     droppedSlow: sumSamples(cur.exp, 'sse_clients_dropped_total', reason('slow')),
     droppedError: sumSamples(cur.exp, 'sse_clients_dropped_total', reason('error')),
     droppedShutdown: sumSamples(cur.exp, 'sse_clients_dropped_total', reason('shutdown')),
+    rejectedDelta: p === null ? null : increaseOf(p.rejected, c.rejected),
     rejectedTotal: sumSamples(cur.exp, 'sse_connections_rejected_total'),
     sseClients,
     sseMax,

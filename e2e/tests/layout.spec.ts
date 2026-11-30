@@ -90,3 +90,35 @@ test('E2E-LAYOUT: at 200% zoom (720x450) the page scrolls vertically only', asyn
   expect(m.scrollHeight).toBeGreaterThan(m.innerHeight);
   expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
 });
+
+// the indicator of a running load sits in the 48 px header of every route without pushing the content
+for (const viewport of VIEWPORTS) {
+  for (const scheme of COLOR_SCHEMES) {
+    test(`E2E-LAYOUT: no route scrolls and the header stays 48 px with a load running at ${viewport.name} (${scheme} theme)`, async ({
+      page,
+    }) => {
+      await useViewport(page, viewport);
+      await useColorScheme(page, scheme);
+      await waitForRoute(page, '/telemetry');
+      await page.getByTestId('demo-load-rate-leve').click();
+      await page.getByTestId('demo-load-start').click();
+      try {
+        for (const route of ['telemetry', 'comparacao', 'polling', 'events'] as const) {
+          await page.getByTestId(`nav-${route}`).click();
+          await expect(page).toHaveURL(new RegExp(`/${route}$`));
+          await expect(page.getByTestId('load-indicator')).toBeVisible();
+          const header = await page.locator('header').first().boundingBox();
+          expect(header?.height, `${route}: header height`).toBe(48);
+          const main = await page.getByRole('main').boundingBox();
+          expect(main?.y, `${route}: the content starts under the header`).toBeGreaterThanOrEqual(
+            48,
+          );
+          await assertNoScroll(page);
+        }
+      } finally {
+        const stop = page.getByTestId('load-indicator-stop');
+        if (await stop.isVisible()) await stop.click();
+      }
+    });
+  }
+}

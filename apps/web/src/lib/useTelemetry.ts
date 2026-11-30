@@ -51,10 +51,6 @@ export function backoffDelayMs(intervalMs: number, failures: number): number {
   return Math.min(MAX_BACKOFF_MS, intervalMs * 2 ** Math.max(0, failures));
 }
 
-function isHidden(): boolean {
-  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
-}
-
 function describe(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -94,6 +90,7 @@ export function useTelemetry(options: TelemetryOptions): TelemetryFeed {
     let disposed = false;
     let failures = 0;
     let gotData = history.size > 0;
+    let collecting = false;
 
     const clearTimer = (): void => {
       if (timer !== undefined) clearTimeout(timer);
@@ -102,13 +99,14 @@ export function useTelemetry(options: TelemetryOptions): TelemetryFeed {
 
     const schedule = (ms: number): void => {
       clearTimer();
-      if (disposed || isHidden()) return; // a hidden tab does not collect; it resumes on visibilitychange
+      if (disposed) return;
       timer = setTimeout(() => void collect(), ms);
     };
 
     const collect = async (): Promise<void> => {
       clearTimer();
-      if (disposed) return;
+      if (disposed || collecting) return;
+      collecting = true;
       const own = new AbortController();
       controller = own;
       // a scrape that hangs must not block the loop: give up after a few intervals
@@ -144,7 +142,7 @@ export function useTelemetry(options: TelemetryOptions): TelemetryFeed {
         setCollections((n) => n + 1);
         schedule(intervalMs);
       } catch (err) {
-        if (disposed || (own.signal.aborted && isHidden())) return;
+        if (disposed) return;
         failures++;
         // the baseline is no longer adjacent: rates restart from the next two good scrapes
         prev = null;
@@ -155,23 +153,20 @@ export function useTelemetry(options: TelemetryOptions): TelemetryFeed {
       } finally {
         clearTimeout(guard);
         guard = undefined;
+        collecting = false;
         if (controller === own) controller = null;
       }
     };
 
+    // A hidden tab keeps collecting: the browser may throttle the timer to 1 s or more, which is fine
+    // because the rates come from the deltas of the counters and the time between two scrapes. When the
+    // tab shows again the panel scrapes at once instead of waiting for the next (possibly late) timer.
     const onVisibility = (): void => {
-      if (isHidden()) {
-        clearTimer();
-        controller?.abort();
-        prev = null; // the gap would make a rate meaningless
-        recent.length = 0;
-      } else if (!disposed) {
-        void collect();
-      }
+      if (document.visibilityState === 'visible' && !disposed) void collect();
     };
 
     document.addEventListener('visibilitychange', onVisibility);
-    if (!isHidden()) void collect();
+    void collect();
 
     return () => {
       disposed = true;

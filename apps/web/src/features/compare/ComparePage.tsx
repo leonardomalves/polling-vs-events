@@ -33,6 +33,7 @@ export interface ComparePageProps {
 export function ComparePage({ options }: ComparePageProps) {
   const cfg = options?.config ?? defaultConfig;
   // the two panels run side by side, each with its own API client and its own counter
+  // the feeds and counters are per page on purpose: they measure "while the panel is open" (see RequestCounter)
   const polling = useTicketsFeed('polling', options);
   const events = useTicketsFeed('events', options);
   const history = useCounterHistory(polling.counter, events.counter);

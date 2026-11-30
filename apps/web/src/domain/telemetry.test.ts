@@ -428,3 +428,45 @@ describe('meanRecent', () => {
     expect(meanRecent([at(T0, null)], 'dbReads', 10_000)).toBeNull();
   });
 });
+
+describe('dropped connections per scrape', () => {
+  const drops = (slow: number, error: number, shutdown = 0): string =>
+    [
+      ...metricsText
+        .split(String.fromCharCode(10))
+        .filter((l) => !l.startsWith('sse_clients_dropped_total')),
+      `sse_clients_dropped_total{reason="slow"} ${slow}`,
+      `sse_clients_dropped_total{reason="error"} ${error}`,
+      `sse_clients_dropped_total{reason="shutdown"} ${shutdown}`,
+    ].join(String.fromCharCode(10));
+
+  it('is the increase of slow plus error between scrapes; shutdown stays out', () => {
+    const a = snap(T0, drops(2, 0, 0));
+    expect(derivePoint(a, snap(T0 + 2000, drops(2, 0, 5))).v.droppedDelta).toBe(0);
+    expect(derivePoint(a, snap(T0 + 2000, drops(3, 1, 5))).v.droppedDelta).toBe(2);
+    expect(derivePoint(null, a).v.droppedDelta).toBeNull();
+  });
+
+  it('a counter reset is no data, never a negative number', () => {
+    const a = snap(T0, drops(9, 4));
+    expect(derivePoint(a, snap(T0 + 2000, drops(0, 0))).v.droppedDelta).toBeNull();
+  });
+});
+
+describe('rejected connections per scrape', () => {
+  const rej = (n: number): string =>
+    [
+      ...metricsText
+        .split(String.fromCharCode(10))
+        .filter((l) => !l.startsWith('sse_connections_rejected_total')),
+      `sse_connections_rejected_total ${n}`,
+    ].join(String.fromCharCode(10));
+
+  it('is the increase between scrapes, and a counter reset is no data, never negative', () => {
+    const a = snap(T0, rej(4));
+    expect(derivePoint(a, snap(T0 + 2000, rej(4))).v.rejectedDelta).toBe(0);
+    expect(derivePoint(a, snap(T0 + 2000, rej(7))).v.rejectedDelta).toBe(3);
+    expect(derivePoint(a, snap(T0 + 2000, rej(0))).v.rejectedDelta).toBeNull();
+    expect(derivePoint(null, a).v.rejectedDelta).toBeNull();
+  });
+});

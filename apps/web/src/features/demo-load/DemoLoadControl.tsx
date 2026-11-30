@@ -10,9 +10,8 @@
  * Copyright (c) 2026 Leonardo Lima
  */
 import { Info, Play, Square, TriangleAlert, Zap } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
-  DEFAULT_INTENSITY,
   INTENSITIES,
   MAX_DURATION_MS,
   MAX_IN_FLIGHT,
@@ -25,18 +24,13 @@ import {
   LIMIT_HINT,
   parseCustomRate,
   summaryLine,
-  type IntensityId,
 } from '../../domain/demoLoad';
 import { useApiStatus } from '../../lib/apiStatus';
-import { config } from '../../lib/config';
-import { useDemoLoad } from '../../lib/useDemoLoad';
+import { useDemoLoadSession, useRegisterLoadControl, type LoadChoice } from '../../lib/session';
 import { Button, Icon, SegmentedControl } from '../../ui';
 import styles from './DemoLoadControl.module.css';
 
-/** How long the summary stays on screen after a run. */
-export const SUMMARY_MS = 8000;
-
-type Choice = IntensityId | 'custom';
+type Choice = LoadChoice;
 
 const OPTIONS: readonly { id: Choice; label: string; testId: string }[] = [
   ...INTENSITIES.map((i) => ({
@@ -51,31 +45,29 @@ const ptNumber = (n: number): string => new Intl.NumberFormat('pt-BR').format(n)
 
 const RANGE_TEXT = `um inteiro de ${MIN_CUSTOM_RATE} a ${ptNumber(MAX_CUSTOM_RATE)}`;
 
-const HELP = `A carga cria tickets reais no laboratório local (70% POST e 30% PATCH), por até ${MAX_DURATION_MS / 1000} s, e só começa quando você pede. O limite fica no cliente, porque a API não tem limite de taxa: o personalizado vai até ${ptNumber(MAX_CUSTOM_RATE)} escritas por segundo (Leve, Normal e Alta são 2, 5 e 15), mas o navegador não garante essa taxa: a efetiva é medida e mostrada ao lado da pedida, e o que ele não consegue enviar é descartado e contado. Uma execução por vez, ${MAX_IN_FLIGHT} requisições em voo e no máximo ${ptNumber(MAX_TOTAL_WRITES)} escritas por execução. Essas requisições não entram nos contadores dos painéis. Para taxas altas use o k6-compare; a medição oficial é o make bench.`;
+const HELP = `A carga cria tickets reais no laboratório local (70% POST e 30% PATCH), por até ${MAX_DURATION_MS / 1000} s, e só começa quando você pede. O limite fica no cliente, porque a API não tem limite de taxa: o personalizado vai até ${ptNumber(MAX_CUSTOM_RATE)} escritas por segundo (Leve, Normal e Alta são 2, 5 e 15), mas o navegador não garante essa taxa: a efetiva é medida e mostrada ao lado da pedida, e o que ele não consegue enviar é descartado e contado. A carga é uma só, compartilhada por todas as páginas: ela continua se você trocar de página ou de aba, e o indicador no topo permite pará-la. Uma execução por vez, ${MAX_IN_FLIGHT} requisições em voo e no máximo ${ptNumber(MAX_TOTAL_WRITES)} escritas por execução. Essas requisições não entram nos contadores dos painéis. Para taxas altas use o k6-compare; a medição oficial é o make bench.`;
 
-export interface DemoLoadControlProps {
-  /** Test seam; the app passes nothing. */
-  fetchFn?: typeof fetch;
-}
-
-export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
+export function DemoLoadControl() {
   const api = useApiStatus();
-  const load = useDemoLoad({
-    baseUrl: config.apiBaseUrl,
-    ...(fetchFn === undefined ? {} : { fetchFn }),
-  });
-  const [choice, setChoice] = useState<Choice>(DEFAULT_INTENSITY);
-  // the last rate chosen, which becomes the first value of the custom field
-  const [lastRate, setLastRate] = useState(
-    INTENSITIES.find((i) => i.id === DEFAULT_INTENSITY)?.perSecond ?? 5,
-  );
-  const [customText, setCustomText] = useState(String(lastRate));
-  const [startedRate, setStartedRate] = useState(lastRate);
+  // the run belongs to the session, not to this page: it keeps going when the route changes
+  const load = useDemoLoadSession();
+  useRegisterLoadControl();
+  // the choice lives in the session: coming back mid-run (or after a route change) shows the intensity
+  // of the run, and outside a run the last choice of the user
+  const { prefs, setPrefs } = load;
+  const { choice, lastRate } = prefs;
+  const [customText, setCustomText] = useState(prefs.customText);
   const uid = useId();
   const rangeId = `${uid}-range`;
   const errorId = `${uid}-error`;
+  // polite announcements only at the start, the end and on error, never per write; what the session said
+  // before this control mounted (a run in the background) is not repeated here
+  const { announcement } = load;
+  const seenSeq = useRef(announcement.seq);
   const [announce, setAnnounce] = useState('');
-  const [showSummary, setShowSummary] = useState(false);
+  useEffect(() => {
+    if (announcement.seq !== seenSeq.current) setAnnounce(announcement.text);
+  }, [announcement]);
 
   const healthy = api.level === 'ok';
   const customRate = parseCustomRate(customText);
@@ -88,28 +80,8 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
   const unavailable = !load.running && !healthy;
   const summaryText = load.summary === null ? '' : describeSummary(load.summary);
   const summaryShort = load.summary === null ? '' : summaryLine(load.summary);
-
-  // polite announcements only at the start, the end and on error, never per write
-  const { running, summary } = load;
-  useEffect(() => {
-    if (!running) return;
-    setAnnounce(
-      `Carga iniciada: ${startedRate} escritas por segundo, por até ${MAX_DURATION_MS / 1000} s.`,
-    );
-    setShowSummary(false);
-    // the rate is read only at the start
-  }, [running]);
-  // the hint about the limit is announced once per run: the flag is latched by the planner
-  useEffect(() => {
-    if (running && load.limitHit) setAnnounce(LIMIT_HINT);
-  }, [running, load.limitHit]);
-  useEffect(() => {
-    if (summary === null) return undefined;
-    setAnnounce(describeSummary(summary));
-    setShowSummary(true);
-    const timer = window.setTimeout(() => setShowSummary(false), SUMMARY_MS);
-    return () => window.clearTimeout(timer);
-  }, [summary]);
+  const showSummary = load.summaryVisible && load.summary !== null;
+  const { running } = load;
 
   return (
     <div
@@ -127,9 +99,15 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
         value={choice}
         onChange={(id) => {
           if (running) return;
-          setChoice(id);
-          if (id === 'custom') setCustomText(String(lastRate));
-          else setLastRate(INTENSITIES.find((i) => i.id === id)?.perSecond ?? lastRate);
+          if (id === 'custom') {
+            setCustomText(String(lastRate));
+            setPrefs({ choice: id, customText: String(lastRate) });
+          } else {
+            setPrefs({
+              choice: id,
+              lastRate: INTENSITIES.find((i) => i.id === id)?.perSecond ?? lastRate,
+            });
+          }
         }}
       />
       {choice === 'custom' ? (
@@ -149,7 +127,7 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
             onChange={(e) => {
               setCustomText(e.target.value);
               const parsed = parseCustomRate(e.target.value);
-              if (parsed !== null) setLastRate(parsed);
+              if (parsed !== null) setPrefs({ lastRate: parsed, customText: e.target.value });
             }}
             data-testid="demo-load-custom"
           />
@@ -171,7 +149,6 @@ export function DemoLoadControl({ fetchFn }: DemoLoadControlProps) {
           disabled={disabled}
           onClick={() => {
             if (rate === null) return; // also validated here, not only while typing
-            setStartedRate(rate);
             load.start(rate);
           }}
           data-testid="demo-load-start"

@@ -28,6 +28,7 @@ export interface TicketsPageProps {
 }
 
 export function TicketsPage({ mode, options }: TicketsPageProps) {
+  // the feeds and counters are per page on purpose: they measure "while the panel is open" (see RequestCounter)
   const page = useTicketsFeed(mode, options);
   const { feed, api, counter, loaded, intervalMs } = page;
   const apiStatus = ticketsApiStatus(feed.state);

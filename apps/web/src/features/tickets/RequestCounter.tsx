@@ -19,6 +19,14 @@ export interface RequestCounterProps {
   entity?: Entity;
 }
 
+/**
+ * By design the counters (and the ticket feeds) measure "while this panel is open": leaving the page ends
+ * them and coming back starts them again. Keeping a polling loop alive in the background would distort the
+ * comparison. Only the telemetry and the demo load live for the whole session.
+ */
+export const COUNTER_SCOPE_HINT =
+  'Conta o que este painel faz enquanto a página está aberta; ao sair e voltar, o contador recomeça.';
+
 const ROWS = [
   { key: 'snapshot', label: 'snapshot', hint: 'GET /tickets (carga inicial)' },
   { key: 'poll', label: 'polling (since)', hint: 'GET /tickets?since' },
@@ -37,7 +45,7 @@ export function RequestCounter({ counter, entity }: RequestCounterProps) {
       data-testid="request-counter"
       {...(entity === undefined ? {} : { 'data-entity': entity })}
     >
-      <header className={styles['head']}>
+      <header className={styles['head']} title={COUNTER_SCOPE_HINT}>
         <h2 id="request-counter-title" className={styles['title']}>
           Requisições por tipo
         </h2>

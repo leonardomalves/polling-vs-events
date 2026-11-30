@@ -11,6 +11,7 @@
  */
 import type { ReactNode } from 'react';
 import type { TelemetryPoint } from '../../domain/telemetry';
+import { isDetailTab, type DetailTabId } from '../../domain/telemetryPrefs';
 import { MetricList, MetricRow, Tabs, type TabItem } from '../../ui';
 import styles from './DetailsPanel.module.css';
 import {
@@ -20,7 +21,7 @@ import {
   SaturationChart,
   type ChartContext,
 } from './TelemetryCharts';
-import { DETAIL_TABS, buildDetailRows, type DetailTabId } from './telemetryView';
+import { DETAIL_TABS, buildDetailRows } from './telemetryView';
 
 export interface DetailsPanelProps {
   points: readonly TelemetryPoint[];
@@ -28,6 +29,9 @@ export interface DetailsPanelProps {
   common: ChartContext;
   rangeLabel: string;
   stale: boolean;
+  /** Selected tab, kept by the session so it survives a route change. */
+  tab: DetailTabId;
+  onTabChange(tab: DetailTabId): void;
 }
 
 function Pane({
@@ -70,7 +74,15 @@ function Pane({
   );
 }
 
-export function DetailsPanel({ points, view, common, rangeLabel, stale }: DetailsPanelProps) {
+export function DetailsPanel({
+  points,
+  view,
+  common,
+  rangeLabel,
+  stale,
+  tab,
+  onTabChange,
+}: DetailsPanelProps) {
   const items: TabItem[] = [
     {
       id: 'latency',
@@ -122,7 +134,14 @@ export function DetailsPanel({ points, view, common, rangeLabel, stale }: Detail
       <h2 id="details-title" className={styles['title']}>
         Detalhes
       </h2>
-      <Tabs label="Detalhes da telemetria" items={items} />
+      <Tabs
+        label="Detalhes da telemetria"
+        items={items}
+        value={tab}
+        onChange={(id) => {
+          if (isDetailTab(id)) onTabChange(id);
+        }}
+      />
     </section>
   );
 }

@@ -289,9 +289,11 @@ describe('detail rows', () => {
       httpErrorPct: 0.02,
       publishErrorsDelta: 1,
       publishErrorsTotal: 3,
+      droppedDelta: 1,
       droppedSlow: 1,
       droppedError: 0,
       droppedShutdown: 2,
+      rejectedDelta: 0,
       rejectedTotal: 0,
       replaySize: 100,
       replayMax: 10_000,
@@ -329,9 +331,17 @@ describe('detail rows', () => {
     expect(rows['publish-errors']?.value).toBe('1');
     expect(rows['publish-errors']?.level).toBe('attention');
     expect(rows['publish-errors']?.hint).toContain('3');
-    expect(rows['dropped']?.value).toBe('3');
+    // the state is the increase of the last minute; the total since the API started is only informative
+    expect(rows['dropped']?.value).toBe('1');
+    expect(rows['dropped']?.level).toBe('attention');
     expect(rows['dropped']?.hint).toContain('encerramento 2');
+    expect(rows['dropped']?.hint).toContain('não há alerta correspondente em alerts.yml');
+    expect(rows['dropped-total']?.value).toBe('1');
+    expect(rows['dropped-total']?.level).toBeUndefined();
     expect(rows['rejected']?.value).toBe('0');
+    expect(rows['rejected']?.hint).toContain('não há alerta correspondente em alerts.yml');
+    expect(rows['rejected-total']?.value).toBe('0');
+    expect(rows['rejected-total']?.level).toBeUndefined();
   });
 
   it('saturation: buffer with the coverage floor in the tooltip, pool and memory', () => {

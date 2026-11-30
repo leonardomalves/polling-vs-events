@@ -11,7 +11,8 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiStatusProvider, useReportApiStatus, type ApiLevel } from '../../lib/apiStatus';
+import { useReportApiStatus, type ApiLevel } from '../../lib/apiStatus';
+import { SessionHarness } from '../../test/session';
 import { DemoLoadControl } from './DemoLoadControl';
 
 function Reporter({ level, label }: { level: ApiLevel; label: string }) {
@@ -24,10 +25,10 @@ let status = 201;
 
 function mount(level: ApiLevel = 'ok', label = 'API respondendo') {
   return render(
-    <ApiStatusProvider>
+    <SessionHarness options={{ fetchFn, telemetryFetchFn: () => Promise.reject(new Error('off')) }}>
       <Reporter level={level} label={label} />
-      <DemoLoadControl fetchFn={fetchFn} />
-    </ApiStatusProvider>,
+      <DemoLoadControl />
+    </SessionHarness>,
   );
 }
 
@@ -141,15 +142,30 @@ describe('DemoLoadControl', () => {
     expect(screen.getByTestId('demo-load-summary').textContent).toContain('3 erros seguidos');
   });
 
-  it('stops when the tab is hidden and says so', async () => {
-    mount();
+  it('does not stop when the tab is hidden, and does not say anything extra about it', async () => {
+    const { container } = mount();
     start();
     await flush(1000);
+    const live = container.querySelector('[aria-live="polite"]') as HTMLElement;
+    const announced = live.textContent;
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    expect(screen.getByTestId('demo-load-summary').textContent).toContain('aba oculta');
+    await flush(3000);
+    expect(screen.getByTestId('demo-load-progress')).toBeTruthy();
+    expect(screen.queryByTestId('demo-load-summary')).toBeNull();
+    const during = fetchFn.mock.calls.length;
+    expect(during).toBeGreaterThan(5);
+    expect(live.textContent).toBe(announced);
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flush(2000);
+    expect(fetchFn.mock.calls.length).toBeGreaterThan(during);
+    expect(live.textContent).toBe(announced);
+    fireEvent.click(screen.getByTestId('demo-load-stop'));
   });
 
   it('unmounting cancels everything: no request after it and no timer left', async () => {

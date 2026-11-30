@@ -35,8 +35,20 @@ export const RATE_AVERAGE_MS = 2000;
 /** The effective rate below this share of the requested one, for longer than HINT_AFTER_MS, shows the hint. */
 export const LOW_RATE_SHARE = 0.8;
 export const HINT_AFTER_MS = 3000;
-/** Longest catch-up after a stalled clock (a throttled timer): older debt is forgiven, not sent in a burst. */
+/**
+ * Longest catch-up after a stalled clock in a VISIBLE tab (a frozen page, a long task): older debt is
+ * forgiven, not sent in a burst, so a stall never turns into a flood of writes.
+ */
 export const CATCH_UP_MS = 250;
+/**
+ * Longest catch-up in a HIDDEN tab. The browser throttles the timers of a hidden tab to 1 s or more, and
+ * that delay is not a stall to forgive: the run is still going and its average must stay the requested
+ * one, so on waking up the planner sends what became due. The debt is still bounded: it never exceeds
+ * what the run itself would have produced (the duration ceiling), each wake-up sends at most the free
+ * slots of the in-flight ceiling (what does not fit stays due, it is not dropped), and the ceilings of
+ * rate and of total writes apply as always.
+ */
+export const HIDDEN_CATCH_UP_MS = MAX_DURATION_MS;
 /** Consecutive failures (network or 5xx) that stop the run. */
 export const MAX_CONSECUTIVE_ERRORS = 3;
 /** Share of POST in the mix; the rest is PATCH. */
@@ -62,7 +74,7 @@ export const INTENSITIES: readonly { id: IntensityId; label: string; perSecond: 
 ];
 export const DEFAULT_INTENSITY: IntensityId = 'normal';
 
-export type StopReason = 'finished' | 'stopped' | 'errors' | 'hidden' | 'unmounted' | 'limit';
+export type StopReason = 'finished' | 'stopped' | 'errors' | 'unmounted' | 'limit';
 
 export type DemoWrite =
   | { kind: 'post'; seq: number; title: string; priority: 'low' | 'normal' | 'high' }
@@ -91,6 +103,8 @@ export interface DemoLoadOptions {
   maxTotal?: number;
   /** Uniform random in [0, 1), injectable so the mix is reproducible. */
   random: () => number;
+  /** True while the tab is hidden (document.visibilityState), injectable; default: always visible. */
+  isHidden?: () => boolean;
 }
 
 export const PRIORITIES: readonly ('low' | 'normal' | 'high')[] = ['low', 'normal', 'high'];
@@ -114,7 +128,7 @@ export interface DemoLoad {
   next(inFlight: number): DemoWrite[];
   /** Reports the outcome of one write; a created ticket id feeds the later PATCHes. */
   report(write: DemoWrite, outcome: { ok: true; id?: string } | { ok: false }): void;
-  /** Ends the run on request (user, hidden tab, unmount). */
+  /** Ends the run on request (user, unmount). A hidden tab does not stop it. */
   stop(reason: Exclude<StopReason, 'finished' | 'errors' | 'limit'>): void;
   /** The requested rate after clamping, and the rate sent over the last ~2 s (null until 2 s of run). */
   requestedRate(): number;
@@ -143,6 +157,9 @@ export function createDemoLoad(options: DemoLoadOptions): DemoLoad {
   let endedAt: number | null = rate === 0 ? startedAt : null;
   const maxInFlight = options.maxInFlight ?? MAX_IN_FLIGHT;
   const maxTotal = options.maxTotal ?? MAX_TOTAL_WRITES;
+  const isHidden = options.isHidden ?? ((): boolean => false);
+  // the previous pacing call ran in a hidden tab: the first visible call still recovers what came due
+  let wasHidden = false;
   const sends: { t: number; n: number }[] = [];
   let lowSince: number | null = null;
   let hint = false;
@@ -196,9 +213,14 @@ export function createDemoLoad(options: DemoLoadOptions): DemoLoad {
       const now = startedAt + t;
       // writes due by now at the paced rate, minus the ones already issued or dropped
       let due = Math.floor((t / 1000) * rate) + 1 - issued;
-      // a stalled clock (a throttled timer) never turns into an endless debt: the catch-up is bounded and
-      // the rest is forgiven, so there is no burst and no growing backlog
-      const cap = Math.ceil((rate * CATCH_UP_MS) / 1000) + 1;
+      // Hidden tab (or the first call after one): the delay is the browser throttling the timer, so the
+      // debt is recovered (bounded by HIDDEN_CATCH_UP_MS) and what the in-flight ceiling cannot take now
+      // stays due. Visible tab: a stalled clock never turns into an endless debt; the catch-up is bounded
+      // and the rest is forgiven, so there is no burst and no growing backlog.
+      const hidden = isHidden();
+      const recover = hidden || wasHidden;
+      wasHidden = hidden;
+      const cap = Math.ceil((rate * (recover ? HIDDEN_CATCH_UP_MS : CATCH_UP_MS)) / 1000) + 1;
       if (due > cap) {
         issued += due - cap;
         due = cap;
@@ -210,11 +232,13 @@ export function createDemoLoad(options: DemoLoadOptions): DemoLoad {
           end('limit');
           break;
         }
-        issued += 1;
         if (open >= maxInFlight) {
+          if (recover) break; // no free slot now: the write stays due for the next wake-up
+          issued += 1;
           dropped += 1; // what the browser cannot send is counted and thrown away, never queued
           continue;
         }
+        issued += 1;
         open += 1;
         sent += 1;
         out.push(plan());
@@ -269,7 +293,6 @@ const REASON_TEXT: Record<StopReason, string | null> = {
   finished: null,
   stopped: null,
   errors: `parada após ${MAX_CONSECUTIVE_ERRORS} erros seguidos`,
-  hidden: 'parada: aba oculta',
   unmounted: 'cancelada',
   limit: `encerrada no limite de ${new Intl.NumberFormat('pt-BR').format(MAX_TOTAL_WRITES)} escritas`,
 };
@@ -278,12 +301,16 @@ const REASON_LEAD: Record<StopReason, string> = {
   finished: 'Carga concluída',
   stopped: 'Carga interrompida',
   errors: 'Carga parada',
-  hidden: 'Carga parada',
   unmounted: 'Carga cancelada',
   limit: 'Carga encerrada',
 };
 
 const pt = (n: number): string => new Intl.NumberFormat('pt-BR').format(n);
+
+/** "1.740 enviadas", the count of writes sent, for short lines. */
+export function formatSent(summary: DemoSummary): string {
+  return `${pt(summary.sent)} enviadas`;
+}
 
 /** Rates read as whole numbers from 10/s up and with one decimal below that. */
 export function formatRate(perSecond: number): string {
@@ -299,6 +326,11 @@ export function summaryLine(summary: DemoSummary): string {
   const why = REASON_TEXT[summary.reason];
   const facts = `pedido ${formatRate(summary.requested)}/s · efetivo ${formatRate(summary.effective)}/s · ${pt(summary.sent)} enviadas · ${pt(summary.dropped)} descartadas · ${pt(summary.failed)} com erro`;
   return why === null ? facts : `${why} · ${facts}`;
+}
+
+/** The first words of the outcome ("Carga concluída"), for the short line of the header indicator. */
+export function outcomeLead(summary: DemoSummary): string {
+  return REASON_LEAD[summary.reason];
 }
 
 /** The sentence for the live region and the tooltip: the reason first, then the facts. */

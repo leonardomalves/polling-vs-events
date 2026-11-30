@@ -111,13 +111,7 @@ describe('levelsFor', () => {
     expect(levelsFor(old)['publish-errors']).toBe('ok');
   });
 
-  it('flags dropped and rejected connections, and is unknown without any point', () => {
-    const l = levelsFor([point({ droppedSlow: 1, droppedError: 0, rejectedTotal: 2 })]);
-    expect(l['sse-dropped']).toBe('attention');
-    expect(l['sse-rejected']).toBe('attention');
-    const clean = levelsFor([point({ droppedSlow: 0, droppedError: 0, rejectedTotal: 0 })]);
-    expect(clean['sse-dropped']).toBe('ok');
-    expect(clean['sse-rejected']).toBe('ok');
+  it('is unknown without any point', () => {
     const none = levelsFor([]);
     expect(Object.values(none).every((x) => x === 'unknown')).toBe(true);
   });
@@ -184,5 +178,79 @@ describe('summarizeHealth', () => {
     const s = summarizeHealth({ ...base, points: [point({ subscriberUp: 0 })] });
     expect(s.health).toBe('degraded');
     expect(s.reasons[0]).toContain('Redis');
+  });
+});
+
+describe('dropped SSE connections: the increase of the last minute decides, never the total', () => {
+  const total = { droppedSlow: 2, droppedError: 0 }; // the API already dropped 2 once
+
+  it('a recent increase is attention and goes back to ok after 60 s without new drops', () => {
+    const recent = [
+      point({ droppedDelta: 0, ...total }, NOW - 30_000),
+      point({ droppedDelta: 1 }, NOW - 20_000),
+      point({ droppedDelta: 0, ...total }, NOW),
+    ];
+    expect(levelsFor(recent)['sse-dropped']).toBe('attention');
+    // 61 s later the same drop is outside the window
+    const later = [...recent, point({ droppedDelta: 0, ...total }, NOW + 41_000)];
+    expect(levelsFor(later)['sse-dropped']).toBe('ok');
+  });
+
+  it('an old increase outside the 60 s does not raise attention', () => {
+    const old = [point({ droppedDelta: 3 }, NOW - 90_000), point({ droppedDelta: 0 }, NOW)];
+    expect(levelsFor(old)['sse-dropped']).toBe('ok');
+  });
+
+  it('a high accumulated total without a recent increase is ok', () => {
+    const calm = [
+      point({ droppedDelta: 0, droppedSlow: 500, droppedError: 40 }, NOW - 2000),
+      point({ droppedDelta: 0, droppedSlow: 500, droppedError: 40 }, NOW),
+    ];
+    expect(levelsFor(calm)['sse-dropped']).toBe('ok');
+  });
+
+  it('a counter reset (no data at that point) raises nothing and is never negative', () => {
+    const reset = [point({ droppedDelta: null }, NOW - 2000), point({ droppedDelta: null }, NOW)];
+    expect(levelsFor(reset)['sse-dropped']).toBe('unknown');
+    const mixed = [point({ droppedDelta: null }, NOW - 2000), point({ droppedDelta: 0 }, NOW)];
+    expect(levelsFor(mixed)['sse-dropped']).toBe('ok');
+  });
+
+  it('is a presentation choice, with no rule in alerts.yml', () => {
+    expect(THRESHOLDS.sseDroppedLastMinute.origin).toBe('presentation');
+    expect(THRESHOLDS.sseDroppedLastMinute.source).toContain('no alert in alerts.yml');
+    expect(THRESHOLDS.sseDroppedLastMinute.source).toContain('PublishErrors');
+  });
+});
+
+describe('rejected SSE connections: the increase of the last minute decides, never the total', () => {
+  it('a recent increase is attention and goes back to ok after 60 s', () => {
+    const recent = [
+      point({ rejectedDelta: 2, rejectedTotal: 9 }, NOW - 20_000),
+      point({ rejectedDelta: 0, rejectedTotal: 9 }, NOW),
+    ];
+    expect(levelsFor(recent)['sse-rejected']).toBe('attention');
+    const later = [...recent, point({ rejectedDelta: 0, rejectedTotal: 9 }, NOW + 41_000)];
+    expect(levelsFor(later)['sse-rejected']).toBe('ok');
+  });
+
+  it('a high total without a recent increase is ok', () => {
+    const calm = [
+      point({ rejectedDelta: 0, rejectedTotal: 900 }, NOW - 2000),
+      point({ rejectedDelta: 0, rejectedTotal: 900 }, NOW),
+    ];
+    expect(levelsFor(calm)['sse-rejected']).toBe('ok');
+  });
+
+  it('a counter reset raises nothing', () => {
+    const reset = [point({ rejectedDelta: null }, NOW - 2000), point({ rejectedDelta: null }, NOW)];
+    expect(levelsFor(reset)['sse-rejected']).toBe('unknown');
+    const after = [point({ rejectedDelta: null }, NOW - 2000), point({ rejectedDelta: 0 }, NOW)];
+    expect(levelsFor(after)['sse-rejected']).toBe('ok');
+  });
+
+  it('is a presentation choice, with no rule in alerts.yml', () => {
+    expect(THRESHOLDS.sseRejectedLastMinute.origin).toBe('presentation');
+    expect(THRESHOLDS.sseRejectedLastMinute.source).toContain('no alert in alerts.yml');
   });
 });

@@ -19,6 +19,11 @@ export { StatusIcon } from './StatusIcon';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { ThemeToggle } from './ThemeToggle';
 export { useElementSize, type ElementSize } from './hooks/useElementSize';
+export {
+  ActivityIndicator,
+  type ActivityDetail,
+  type ActivityIndicatorProps,
+} from './patterns/ActivityIndicator';
 export { AppShell, type AppShellProps } from './patterns/AppShell';
 export {
   ChartCard,

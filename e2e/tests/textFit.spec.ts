@@ -43,6 +43,7 @@ const SCOPES = [
   '[data-testid="event-flow"]',
   '[data-testid="benchmark-reference"]',
   '[data-testid="demo-load"]',
+  '[data-testid="load-indicator"]',
   '[data-testid="how-it-works"]',
   '[data-testid="request-counter"]',
   '[data-testid="attention-strip"]',
@@ -199,4 +200,49 @@ for (const route of ['/telemetry', '/comparacao'] as const) {
       await assertNoScroll(page);
     });
   }
+}
+
+// the indicator of the shell header, on every route, while a load runs and right after it stops
+for (const [viewport, scheme] of [
+  [VIEWPORTS[0], 'light'],
+  [VIEWPORTS[0], 'dark'],
+  [VIEWPORTS[1], 'light'],
+  [VIEWPORTS[1], 'dark'],
+] as const) {
+  test(`E2E-TEXT: the load indicator of the header fits on every route at ${viewport.name} (${scheme} theme)`, async ({
+    page,
+  }) => {
+    await useViewport(page, viewport);
+    await useColorScheme(page, scheme);
+    await waitForRoute(page, '/telemetry');
+    await page.getByTestId('demo-load-rate-custom').click();
+    await page.getByTestId('demo-load-custom').fill('1000');
+    await page.getByTestId('demo-load-start').click();
+    try {
+      await expect(page.getByTestId('load-indicator-text')).toContainText(/efetivo [\d.]+\/s/, {
+        timeout: 6_000,
+      });
+      for (const route of ['telemetry', 'comparacao', 'polling', 'events'] as const) {
+        await page.getByTestId(`nav-${route}`).click();
+        await expect(page).toHaveURL(new RegExp(`/${route}$`));
+        const indicator = page.getByTestId('load-indicator');
+        await expect(indicator).toContainText('Carga em andamento');
+        await assertTextFits(page, `${route} with the indicator`);
+        const box = await indicator.boundingBox();
+        const header = await page.locator('header').first().boundingBox();
+        expect(box && header && box.height <= header.height, `${route}: fits the header`).toBe(
+          true,
+        );
+        expect(box && box.x >= 0 && box.x + box.width <= viewport.width).toBe(true);
+        expect(header?.height).toBe(48);
+        await assertNoScroll(page);
+      }
+    } finally {
+      const stop = page.getByTestId('load-indicator-stop');
+      if (await stop.isVisible()) await stop.click();
+    }
+    // the short outcome that stays a few seconds in the header
+    await expect(page.getByTestId('load-indicator')).toContainText('Carga interrompida');
+    await assertTextFits(page, 'indicator outcome');
+  });
 }

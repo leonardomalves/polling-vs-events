@@ -5,19 +5,18 @@
  *
  * @project     polling-vs-events
  * @file        TelemetryPage.tsx
- * @description Telemetry page in reading order: header with health and controls, attention strip, seven KPIs, event flow, four charts on one time axis and a tabbed details panel, all in one screen.
+ * @description Telemetry page (reads the session collection, so the history survives route changes) in reading order: header with health and controls, attention strip, seven KPIs, event flow, four charts on one time axis and a tabbed details panel, all in one screen.
  *
  * Copyright (c) 2026 Leonardo Lima
  */
 import { Pause, Play } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { windowPoints } from '../../domain/telemetry';
 import { isFresh, summarizeHealth } from '../../domain/thresholds';
 import { useReportApiStatus } from '../../lib/apiStatus';
-import { config } from '../../lib/config';
+import { useTelemetrySession } from '../../lib/session';
 import { formatSeconds } from '../../domain/format';
 import { useNow } from '../../lib/useDomHelpers';
-import { useTelemetry } from '../../lib/useTelemetry';
 import { Badge, Button, KpiStrip, PageHeader } from '../../ui';
 import { DemoLoadControl } from '../demo-load/DemoLoadControl';
 import { AttentionStrip, HealthPill } from './HealthPill';
@@ -32,7 +31,7 @@ import {
   LatencyChart,
   type ChartContext,
 } from './TelemetryCharts';
-import { RANGES, TimeRangeControl, type RangeId, type TimeAxis } from './TimeRangeControl';
+import { RANGES, TimeRangeControl } from './TimeRangeControl';
 import {
   KPI_ORDER,
   buildFlow,
@@ -43,10 +42,10 @@ import {
 } from './telemetryView';
 
 export function TelemetryPage(): ReactNode {
-  const intervalMs = config.telemetryIntervalMs;
-  const feed = useTelemetry({ url: `${config.apiBaseUrl}/metrics`, intervalMs });
-  const [range, setRange] = useState<RangeId>('5m');
-  const [axis, setAxis] = useState<TimeAxis>('relative');
+  // the collection, the window, the axis, the pause and the open tab belong to the session: they are
+  // still there when the user comes back from another route
+  const { feed, intervalMs, prefs, setRange, setAxis, setDetailTab } = useTelemetrySession();
+  const { range, axis } = prefs;
   const now = useNow(500);
 
   const selected = RANGES.find((r) => r.id === range);
@@ -75,7 +74,7 @@ export function TelemetryPage(): ReactNode {
   const common: ChartContext = { times, gapMs: intervalMs * 3, rangeMs, timeAxis: axis };
 
   return (
-    <div className={styles['page']} data-testid="telemetry-page">
+    <div className={styles['page']} data-testid="telemetry-page" data-points={points.length}>
       <PageHeader
         title="Telemetria da API"
         actions={
@@ -136,6 +135,8 @@ export function TelemetryPage(): ReactNode {
             view={view}
             common={common}
             rangeLabel={selected?.label ?? ''}
+            tab={prefs.detailTab}
+            onTabChange={setDetailTab}
             stale={stale}
           />
         </div>

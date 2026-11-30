@@ -12,6 +12,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import metricsText from '../../test/fixtures/metrics.txt?raw';
+import { SessionHarness } from '../../test/session';
 import { TelemetryPage } from './TelemetryPage';
 
 const TILE_IDS = [
@@ -52,7 +53,11 @@ afterEach(() => {
 
 describe('TelemetryPage', () => {
   it('starts as "Sem dados" and becomes Operacional with the first scrapes', async () => {
-    render(<TelemetryPage />);
+    render(
+      <SessionHarness>
+        <TelemetryPage />
+      </SessionHarness>,
+    );
     expect(screen.getByTestId('telemetry-page')).toBeTruthy();
     expect(screen.getByTestId('health-banner').getAttribute('data-state')).toBe('no-data');
     await flush();
@@ -62,7 +67,11 @@ describe('TelemetryPage', () => {
   });
 
   it('reads in order: header, attention strip, seven KPIs, event flow, charts and details', async () => {
-    render(<TelemetryPage />);
+    render(
+      <SessionHarness>
+        <TelemetryPage />
+      </SessionHarness>,
+    );
     await flush();
     await flush(2000);
     const page = screen.getByTestId('telemetry-page');
@@ -87,7 +96,11 @@ describe('TelemetryPage', () => {
   });
 
   it('shows the seven KPIs with a value or "sem dados", never an invented zero', async () => {
-    render(<TelemetryPage />);
+    render(
+      <SessionHarness>
+        <TelemetryPage />
+      </SessionHarness>,
+    );
     await flush();
     await flush(2000);
     for (const id of TILE_IDS) {
@@ -105,7 +118,11 @@ describe('TelemetryPage', () => {
   });
 
   it('draws the four charts of the grid and the table toggle of each one', async () => {
-    render(<TelemetryPage />);
+    render(
+      <SessionHarness>
+        <TelemetryPage />
+      </SessionHarness>,
+    );
     await flush();
     await flush(2000);
     for (const id of ['db', 'http', 'latency', 'cpu']) {
@@ -120,7 +137,11 @@ describe('TelemetryPage', () => {
   });
 
   it('puts the secondary charts in tabs that open on demand and by keyboard', async () => {
-    render(<TelemetryPage />);
+    render(
+      <SessionHarness>
+        <TelemetryPage />
+      </SessionHarness>,
+    );
     await flush();
     await flush(2000);
     // latency is the first tab: no latency observed, the distribution says so
@@ -142,7 +163,11 @@ describe('TelemetryPage', () => {
   });
 
   it('changes the time window and pauses and resumes the collection', async () => {
-    render(<TelemetryPage />);
+    render(
+      <SessionHarness>
+        <TelemetryPage />
+      </SessionHarness>,
+    );
     await flush();
     const calls = (): number => vi.mocked(fetch).mock.calls.length;
     expect(screen.getByTestId('range-5m').getAttribute('aria-pressed')).toBe('true');
@@ -163,7 +188,11 @@ describe('TelemetryPage', () => {
   });
 
   it('turns to "Sem dados" with a visible failure when the API stops answering', async () => {
-    render(<TelemetryPage />);
+    render(
+      <SessionHarness>
+        <TelemetryPage />
+      </SessionHarness>,
+    );
     await flush();
     await flush(2000);
     failing = true;

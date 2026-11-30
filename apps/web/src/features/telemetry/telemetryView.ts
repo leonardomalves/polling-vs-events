@@ -9,6 +9,7 @@
  *
  * Copyright (c) 2026 Leonardo Lima
  */
+import type { DetailTabId } from '../../domain/telemetryPrefs';
 import {
   formatAge,
   formatSeconds,
@@ -483,7 +484,7 @@ export function restartNotice(points: readonly TelemetryPoint[]): string | null 
 
 // ---- detail tabs ------------------------------------------------------------------------------
 
-export type DetailTabId = 'latency' | 'errors' | 'saturation' | 'events';
+export type { DetailTabId } from '../../domain/telemetryPrefs';
 
 export const DETAIL_TABS: readonly { id: DetailTabId; label: string }[] = [
   { id: 'latency', label: 'Latência' },
@@ -575,22 +576,33 @@ export function buildDetailRows(tab: DetailTabId, points: readonly TelemetryPoin
         },
         {
           id: 'dropped',
-          label: 'Conexões derrubadas',
-          value: count(
-            v === undefined ||
-              (v.droppedSlow === null && v.droppedError === null && v.droppedShutdown === null)
-              ? null
-              : (v.droppedSlow ?? 0) + (v.droppedError ?? 0) + (v.droppedShutdown ?? 0),
-          ),
-          hint: `Desde o início da API: lentas ${count(v?.droppedSlow)} · erro ${count(v?.droppedError)} · encerramento ${count(v?.droppedShutdown)}.`,
+          label: 'Conexões derrubadas · 1 min',
+          value: count(sumRecent(points, 'droppedDelta', 60_000)),
+          hint: `Aumento no último minuto de conexões lentas ou com erro (o estado vem daqui; não há alerta correspondente em alerts.yml, é uma escolha de apresentação, como nos erros de publicação). Desde o início da API: lentas ${count(v?.droppedSlow)} · erro ${count(v?.droppedError)} · encerramento ${count(v?.droppedShutdown)} (os encerramentos são esperados e ficam fora do estado).`,
           level: levels['sse-dropped'],
         },
         {
+          id: 'dropped-total',
+          label: 'Lentas + erro · desde o início da API',
+          value: count(
+            v === undefined || (v.droppedSlow === null && v.droppedError === null)
+              ? null
+              : (v.droppedSlow ?? 0) + (v.droppedError ?? 0),
+          ),
+          hint: 'Total acumulado, só informativo: não define o estado da saúde (conta o último minuto).',
+        },
+        {
           id: 'rejected',
-          label: 'Conexões recusadas (503)',
-          value: count(v?.rejectedTotal),
-          hint: 'Recusadas por capacidade, desde o início da API.',
+          label: 'Conexões recusadas (503) · 1 min',
+          value: count(sumRecent(points, 'rejectedDelta', 60_000)),
+          hint: 'Aumento no último minuto de conexões recusadas por capacidade (o estado vem daqui; não há alerta correspondente em alerts.yml, é uma escolha de apresentação, como nos erros de publicação).',
           level: levels['sse-rejected'],
+        },
+        {
+          id: 'rejected-total',
+          label: 'Recusadas · desde o início da API',
+          value: count(v?.rejectedTotal),
+          hint: 'Total acumulado, só informativo: não define o estado da saúde (conta o último minuto).',
         },
       ];
     case 'saturation':
