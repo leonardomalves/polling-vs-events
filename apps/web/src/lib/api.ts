@@ -68,7 +68,10 @@ export function createApi(options: ApiOptions): Api {
 
   async function getPage(path: string, kind: RequestKind): Promise<TicketPage> {
     note(kind);
-    const res = await fetchFn(`${base}${path}`, { headers: { accept: 'application/json' } });
+    // RF-014: only the rare resync names its kind, so the server can count it apart from polling
+    const headers: Record<string, string> = { accept: 'application/json' };
+    if (kind === 'resync') headers['x-pve-kind'] = 'resync';
+    const res = await fetchFn(`${base}${path}`, { headers });
     if (!res.ok) throw await problemFrom(res);
     const page = parseTicketPage(await res.json());
     if (page === null)

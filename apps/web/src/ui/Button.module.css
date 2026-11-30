@@ -1,0 +1,68 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        Button.module.css
+ * @description Button styles (primitives layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer primitives {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: var(--control-h);
+    padding: 0 var(--space-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    font-size: var(--text-body);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms,
+      border-color 120ms;
+  }
+  .button[data-size='sm'] {
+    height: 28px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-meta);
+  }
+  .button[data-variant='primary'] {
+    background: var(--ink);
+    color: var(--on-ink);
+  }
+  .button[data-variant='primary']:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+  .button[data-variant='secondary'] {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--ink);
+  }
+  .button[data-variant='secondary']:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .button[data-variant='ghost'] {
+    background: transparent;
+    color: var(--muted);
+  }
+  .button[data-variant='ghost']:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .button[aria-pressed='true'] {
+    background: var(--hover);
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .button:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+}

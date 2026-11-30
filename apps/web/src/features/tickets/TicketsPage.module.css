@@ -1,0 +1,69 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        TicketsPage.module.css
+ * @description Layout of the single-mode page: one screen from 1280x760 (table scrolls inside), normal flow below (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .page {
+    display: grid;
+    gap: var(--gap);
+    align-content: start;
+  }
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .table {
+    min-width: 0;
+    min-height: 0;
+  }
+  .side {
+    display: grid;
+    align-content: start;
+    gap: var(--gap);
+    min-width: 0;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-4);
+  }
+  /* wide and tall enough: the page owns one screen and the table scrolls inside it */
+  @media (min-width: 1280px) and (min-height: 760px) {
+    .page {
+      height: var(--fold-h);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      overflow: hidden;
+    }
+    .body {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .table {
+      grid-column: 1 / span 8;
+    }
+    .side {
+      grid-column: 9 / span 4;
+      grid-template-rows: auto minmax(0, 1fr);
+      overflow: hidden;
+    }
+    .actions {
+      flex-wrap: nowrap;
+    }
+  }
+  /* short or narrow windows scroll the page; the table keeps a usable height */
+  @media (max-width: 1279px), (max-height: 759px) {
+    .table {
+      height: 28rem;
+    }
+  }
+}

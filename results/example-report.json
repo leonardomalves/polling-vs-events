@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-30T01:55:09.143Z",
-  "gitSha": "unknown",
+  "generatedAt": "2026-11-30T13:55:34.003Z",
+  "gitSha": "b21e3113b954d91c103a6f2d5d184b5d6ad13c5d",
   "params": {
     "BENCH_PROFILE": "full",
     "BENCH_SCENARIO": "bench",
@@ -43,43 +43,43 @@
       "valid": true,
       "invalidReasons": [],
       "window": {
-        "startedAt": "2026-11-30T01:55:24.177Z",
-        "seconds": 60.003
+        "startedAt": "2026-11-30T13:55:49.032Z",
+        "seconds": 60
       },
       "db": {
-        "queriesPerSecond": 520.25732046731,
-        "readsPerSecond": 500.25832041731246,
-        "writesPerSecond": 19.999000049997502,
-        "cpuPercentMean": 17.556573983989622,
-        "cpuPercentP95": 19.54938026772434,
-        "connectionsMean": 7,
-        "connectionsMax": 12
+        "queriesPerSecond": 520.6166666666667,
+        "readsPerSecond": 500.6166666666667,
+        "writesPerSecond": 20,
+        "cpuPercentMean": 17.80783397564885,
+        "cpuPercentP95": 19.884835056622354,
+        "connectionsMean": 9.733333333333333,
+        "connectionsMax": 14
       },
       "api": {
-        "cpuPercentMean": 42.29074589170833,
-        "memMiBMax": 92.5859375,
-        "queriesPerSecondFromMetrics": 520.25732046731
+        "cpuPercentMean": 43.43289736200399,
+        "memMiBMax": 104.01953125,
+        "queriesPerSecondFromMetrics": 520.6166666666667
       },
       "redis": {
-        "cpuPercentMean": 1.0757641436982677
+        "cpuPercentMean": 1.1614016843397321
       },
       "latencyMs": {
-        "p50": 997,
+        "p50": 999,
         "p95": 1902,
         "p99": 1983,
-        "samples": 1190142
+        "samples": 1196328
       },
       "writer": {
         "planned": 1501,
         "emitted": 1501,
-        "p95Ms": 12.21673
+        "p95Ms": 4.290403
       },
       "clients": {
         "target": 1000,
         "connectedMin": 1000
       },
       "initialLoad": {
-        "queries": 3568
+        "queries": 3574
       }
     },
     {
@@ -88,43 +88,43 @@
       "valid": true,
       "invalidReasons": [],
       "window": {
-        "startedAt": "2026-11-30T01:56:47.154Z",
+        "startedAt": "2026-11-30T13:57:12.094Z",
         "seconds": 60.001
       },
       "db": {
-        "queriesPerSecond": 20.19966333894435,
-        "readsPerSecond": 0.1999966667222213,
+        "queriesPerSecond": 20.53299111681472,
+        "readsPerSecond": 0.5333244445925901,
         "writesPerSecond": 19.99966667222213,
-        "cpuPercentMean": 2.3229526947436705,
-        "cpuPercentP95": 4.360248138957816,
-        "connectionsMean": 4.15,
-        "connectionsMax": 7
+        "cpuPercentMean": 2.386219834569796,
+        "cpuPercentP95": 4.064761431411531,
+        "connectionsMean": 3.1,
+        "connectionsMax": 5
       },
       "api": {
-        "cpuPercentMean": 86.51325971565599,
-        "memMiBMax": 117.86328125,
-        "queriesPerSecondFromMetrics": 20.19966333894435
+        "cpuPercentMean": 89.4537341178477,
+        "memMiBMax": 118.69140625,
+        "queriesPerSecondFromMetrics": 20.53299111681472
       },
       "redis": {
-        "cpuPercentMean": 1.1070738616970441
+        "cpuPercentMean": 1.023128868880135
       },
       "latencyMs": {
-        "p50": 24,
-        "p95": 45,
-        "p99": 56,
-        "samples": 1203000
+        "p50": 23,
+        "p95": 42,
+        "p99": 52,
+        "samples": 1204000
       },
       "writer": {
         "planned": 1501,
         "emitted": 1501,
-        "p95Ms": 36.953365
+        "p95Ms": 32.62936
       },
       "clients": {
         "target": 1000,
         "connectedMin": 1000
       },
       "initialLoad": {
-        "queries": 1003
+        "queries": 1008
       }
     },
     {
@@ -133,36 +133,126 @@
       "valid": true,
       "invalidReasons": [],
       "window": {
-        "startedAt": "2026-11-30T01:58:08.237Z",
-        "seconds": 60.001
+        "startedAt": "2026-11-30T13:58:33.559Z",
+        "seconds": 60
       },
       "db": {
-        "queriesPerSecond": 520.1913301444976,
-        "readsPerSecond": 500.1916634722755,
-        "writesPerSecond": 19.99966667222213,
-        "cpuPercentMean": 16.75552046164615,
-        "cpuPercentP95": 19.04694581280788,
-        "connectionsMean": 5.610169491525424,
-        "connectionsMax": 6
+        "queriesPerSecond": 520.55,
+        "readsPerSecond": 500.55,
+        "writesPerSecond": 20,
+        "cpuPercentMean": 17.032653339701167,
+        "cpuPercentP95": 19.8632703777336,
+        "connectionsMean": 7.683333333333334,
+        "connectionsMax": 14
       },
       "api": {
-        "cpuPercentMean": 39.756390207259194,
-        "memMiBMax": 102.6953125,
-        "queriesPerSecondFromMetrics": 520.1913301444976
+        "cpuPercentMean": 41.55921396039097,
+        "memMiBMax": 131.05859375,
+        "queriesPerSecondFromMetrics": 520.5333333333333
       },
       "redis": {
-        "cpuPercentMean": 1.070153126547056
+        "cpuPercentMean": 1.0266153793668122
       },
       "latencyMs": {
-        "p50": 998,
-        "p95": 1901,
-        "p99": 1982,
-        "samples": 1192529
+        "p50": 999,
+        "p95": 1902,
+        "p99": 1983,
+        "samples": 1194825
       },
       "writer": {
         "planned": 1501,
         "emitted": 1501,
-        "p95Ms": 4.04009
+        "p95Ms": 3.582069
+      },
+      "clients": {
+        "target": 1000,
+        "connectedMin": 1000
+      },
+      "initialLoad": {
+        "queries": 3571
+      }
+    },
+    {
+      "mode": "events",
+      "repeat": 2,
+      "valid": true,
+      "invalidReasons": [],
+      "window": {
+        "startedAt": "2026-11-30T13:59:56.470Z",
+        "seconds": 60.001
+      },
+      "db": {
+        "queriesPerSecond": 20.54965750570824,
+        "readsPerSecond": 0.5499908334861086,
+        "writesPerSecond": 19.99966667222213,
+        "cpuPercentMean": 2.428419149625637,
+        "cpuPercentP95": 4.7,
+        "connectionsMean": 3.459016393442623,
+        "connectionsMax": 6
+      },
+      "api": {
+        "cpuPercentMean": 90.48444107215933,
+        "memMiBMax": 122.26171875,
+        "queriesPerSecondFromMetrics": 20.54965750570824
+      },
+      "redis": {
+        "cpuPercentMean": 1.0980868912835902
+      },
+      "latencyMs": {
+        "p50": 24,
+        "p95": 45,
+        "p99": 79,
+        "samples": 1204000
+      },
+      "writer": {
+        "planned": 1501,
+        "emitted": 1501,
+        "p95Ms": 40.587323
+      },
+      "clients": {
+        "target": 1000,
+        "connectedMin": 1000
+      },
+      "initialLoad": {
+        "queries": 1009
+      }
+    },
+    {
+      "mode": "polling",
+      "repeat": 3,
+      "valid": true,
+      "invalidReasons": [],
+      "window": {
+        "startedAt": "2026-11-30T14:01:18.579Z",
+        "seconds": 60
+      },
+      "db": {
+        "queriesPerSecond": 520.5333333333333,
+        "readsPerSecond": 500.53333333333336,
+        "writesPerSecond": 20,
+        "cpuPercentMean": 17.646327192084613,
+        "cpuPercentP95": 21.221927236971485,
+        "connectionsMean": 5.147540983606557,
+        "connectionsMax": 8
+      },
+      "api": {
+        "cpuPercentMean": 42.44168983337029,
+        "memMiBMax": 136.234375,
+        "queriesPerSecondFromMetrics": 520.5333333333333
+      },
+      "redis": {
+        "cpuPercentMean": 1.0846766899329316
+      },
+      "latencyMs": {
+        "p50": 998,
+        "p95": 1901,
+        "p99": 1983,
+        "samples": 1190660
+      },
+      "writer": {
+        "planned": 1501,
+        "emitted": 1501,
+        "p95Ms": 4.017097
       },
       "clients": {
         "target": 1000,
@@ -174,145 +264,55 @@
     },
     {
       "mode": "events",
-      "repeat": 2,
+      "repeat": 3,
       "valid": true,
       "invalidReasons": [],
       "window": {
-        "startedAt": "2026-11-30T01:59:31.173Z",
+        "startedAt": "2026-11-30T14:02:41.604Z",
         "seconds": 60
       },
       "db": {
-        "queriesPerSecond": 20.2,
-        "readsPerSecond": 0.2,
-        "writesPerSecond": 20,
-        "cpuPercentMean": 2.24257735127382,
-        "cpuPercentP95": 4.230054644808743,
-        "connectionsMean": 3.1166666666666667,
-        "connectionsMax": 6
+        "queriesPerSecond": 20.516666666666666,
+        "readsPerSecond": 0.5333333333333333,
+        "writesPerSecond": 19.983333333333334,
+        "cpuPercentMean": 2.6899104131893585,
+        "cpuPercentP95": 4.881417244796828,
+        "connectionsMean": 3.8983050847457625,
+        "connectionsMax": 8
       },
       "api": {
-        "cpuPercentMean": 88.82835165960934,
-        "memMiBMax": 107.1796875,
-        "queriesPerSecondFromMetrics": 20.2
+        "cpuPercentMean": 93.29901900674433,
+        "memMiBMax": 138.4140625,
+        "queriesPerSecondFromMetrics": 20.533333333333335
       },
       "redis": {
-        "cpuPercentMean": 1.0520538824011474
+        "cpuPercentMean": 1.2094744192383677
       },
       "latencyMs": {
-        "p50": 23,
-        "p95": 41,
-        "p99": 47,
+        "p50": 29,
+        "p95": 92,
+        "p99": 108,
         "samples": 1203000
       },
       "writer": {
         "planned": 1500,
         "emitted": 1500,
-        "p95Ms": 6.715942049999996
+        "p95Ms": 86.04762984999996
       },
       "clients": {
         "target": 1000,
         "connectedMin": 1000
       },
       "initialLoad": {
-        "queries": 1003
-      }
-    },
-    {
-      "mode": "polling",
-      "repeat": 3,
-      "valid": true,
-      "invalidReasons": [],
-      "window": {
-        "startedAt": "2026-11-30T02:00:52.280Z",
-        "seconds": 60.001
-      },
-      "db": {
-        "queriesPerSecond": 520.1746637556041,
-        "readsPerSecond": 500.174997083382,
-        "writesPerSecond": 19.99966667222213,
-        "cpuPercentMean": 16.873876150313293,
-        "cpuPercentP95": 18.806514172053703,
-        "connectionsMean": 5.833333333333333,
-        "connectionsMax": 6
-      },
-      "api": {
-        "cpuPercentMean": 40.34682020726274,
-        "memMiBMax": 116.70703125,
-        "queriesPerSecondFromMetrics": 520.1746637556041
-      },
-      "redis": {
-        "cpuPercentMean": 1.0293452838241572
-      },
-      "latencyMs": {
-        "p50": 999,
-        "p95": 1901,
-        "p99": 1982,
-        "samples": 1194370
-      },
-      "writer": {
-        "planned": 1500,
-        "emitted": 1500,
-        "p95Ms": 3.4837922
-      },
-      "clients": {
-        "target": 1000,
-        "connectedMin": 1000
-      },
-      "initialLoad": {
-        "queries": 3565
-      }
-    },
-    {
-      "mode": "events",
-      "repeat": 3,
-      "valid": true,
-      "invalidReasons": [],
-      "window": {
-        "startedAt": "2026-11-30T02:02:14.453Z",
-        "seconds": 60.001
-      },
-      "db": {
-        "queriesPerSecond": 20.19966333894435,
-        "readsPerSecond": 0.18333027782870287,
-        "writesPerSecond": 20.01633306111565,
-        "cpuPercentMean": 2.238595262897249,
-        "cpuPercentP95": 3.9020885131775236,
-        "connectionsMean": 2.966666666666667,
-        "connectionsMax": 6
-      },
-      "api": {
-        "cpuPercentMean": 88.35986470095837,
-        "memMiBMax": 111.06640625,
-        "queriesPerSecondFromMetrics": 20.182996950050832
-      },
-      "redis": {
-        "cpuPercentMean": 1.0660545600519296
-      },
-      "latencyMs": {
-        "p50": 23,
-        "p95": 41,
-        "p99": 47,
-        "samples": 1203000
-      },
-      "writer": {
-        "planned": 1500,
-        "emitted": 1500,
-        "p95Ms": 6.4923834
-      },
-      "clients": {
-        "target": 1000,
-        "connectedMin": 1000
-      },
-      "initialLoad": {
-        "queries": 1003
+        "queries": 1008
       }
     }
   ],
   "summary": {
     "reductionPercent": {
-      "median": 96.11687812379854,
-      "min": 96.11675370862837,
-      "max": 96.11737066557748
+      "median": 96.05551990840175,
+      "min": 96.0523182200157,
+      "max": 96.05852971311475
     },
     "expectedReductionPercent": 96.15384615384616,
     "verdicts": {

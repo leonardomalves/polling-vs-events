@@ -1,0 +1,98 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        DataTable.module.css
+ * @description Data table styles: sticky header, 32 px rows, keyboard-reachable scroll region (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .region {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: var(--table-max-h, none);
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .table {
+    width: 100%;
+    font-size: var(--text-body);
+  }
+  .caption {
+    padding: var(--space-2) var(--space-3);
+    color: var(--muted);
+    font-size: var(--text-meta);
+    text-align: left;
+  }
+  .th,
+  .td {
+    height: var(--row-h);
+    padding: 0 var(--space-3);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+    color: var(--subtle);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .table tbody tr:hover {
+    background: var(--hover);
+  }
+  .rowHeader {
+    font-weight: var(--weight-medium);
+  }
+  .th[data-align='end'],
+  .td[data-align='end'] {
+    text-align: right;
+  }
+  .td[data-mono='true'] {
+    font-family: var(--font-mono);
+    font-size: var(--text-meta);
+    font-variant-numeric: tabular-nums;
+  }
+  .td[data-truncate='true'] {
+    max-width: 28rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .table tbody tr[data-fresh='true'] {
+    background: var(--fresh);
+    animation: fresh-fade 2.5s ease-out;
+  }
+  .note {
+    margin-top: var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-meta);
+  }
+  .empty {
+    display: grid;
+    place-items: center;
+    min-height: 96px;
+    padding: var(--space-4);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-card);
+    color: var(--muted);
+  }
+}
+
+@keyframes fresh-fade {
+  from {
+    background: var(--fresh);
+  }
+}

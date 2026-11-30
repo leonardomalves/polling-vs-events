@@ -30,9 +30,9 @@ Todas expostas em `GET /metrics` da API (prom-client). Nomes idênticos aos dos 
 
 | Métrica | Tipo | Rótulos | Descrição |
 | --- | --- | --- | --- |
-| `http_requests_total` | counter | `method`, `route`, `status` | Requisições HTTP (`route` é o padrão da rota, não o caminho real) |
-| `http_request_duration_seconds` | histogram | `method`, `route`, `status` | Duração; buckets 0,005 a 5 s |
-| `db_queries_total` | counter | `op` (`read`, `write`) | Queries enviadas ao Postgres pelo repositório |
+| `http_requests_total` | counter | `method`, `route`, `status`, `kind` | Requisições HTTP (`route` é o padrão da rota, não o caminho real). `kind` (RF-014, lista fechada): `snapshot` (GET /tickets sem `since`), `poll` (com `since`), `resync` (com `since` e cabeçalho `x-pve-kind: resync`; outros valores do cabeçalho são ignorados), `write` (POST/PATCH em /tickets e /tickets/{id}), `other` (o resto) |
+| `http_request_duration_seconds` | histogram | `method`, `route`, `status`, `kind` | Duração; buckets 0,005 a 5 s; `kind` como em `http_requests_total` |
+| `db_queries_total` | counter | `op` (`read`, `write`), `kind` | Queries enviadas ao Postgres pelo repositório. `kind` vem da consulta nomeada: `snapshot` (`tickets.snapshot`), `poll` (`tickets.list_since`), `write` (`tickets.insert`, `tickets.update`, `tickets.update_probe`), `other` (as demais). `resync` não aparece aqui (indistinguível no banco); só em `http_requests_total`. `sum by (op)` segue válido |
 | `db_query_duration_seconds` | histogram | `op` | Duração da query vista pela API |
 | `db_pool_connections` | gauge | `state` (`total`, `idle`, `waiting`) | Estado do pool do `pg` |
 | `sse_clients_connected` | gauge | nenhum | Conexões SSE abertas |
@@ -106,18 +106,22 @@ O JSON é versionado; edições manuais no Grafana não persistem (o *provider* 
 
 Sem dados (Prometheus recém-iniciado) os painéis exibem "No data" sem erro (US-003-CA-03).
 
-### 6.x Dashboard de telemetria do front (`/telemetry`)
+### 6.x Painel web: comparação e telemetria (US-006, US-007)
 
-Além do Grafana, o painel web tem a rota `/telemetry` (US-006, RF-012, [ADR 0007](adr/0007-dashboard-de-telemetria-no-cliente.md)). Ela lê `GET /metrics` a cada `VITE_TELEMETRY_INTERVAL_MS` (padrão 2000 ms), guarda as séries só na memória do navegador (até 15 minutos) e organiza os indicadores pelos quatro sinais de ouro: tráfego, latência, erros e saturação, mais entrega de eventos e dados.
+O painel web tem quatro rotas, todas na largura total e dentro da primeira dobra em 1440x900 e 1920x1080 (ADR 0008): `/comparacao` (inicial), `/polling`, `/events` e `/telemetry`. A coleta de `/metrics` (ADR 0007) alimenta só a telemetria; a comparação e as telas de tickets medem no navegador.
 
-- **Taxas e quantis:** taxas vêm da diferença entre duas coletas de contadores (reinício de contador não gera taxa negativa); quantis de histograma usam janela móvel de 10 s com interpolação linear.
-- **Estados:** cada placar mostra ok, atenção ou crítico com texto e ícone. Os limiares ficam em um único módulo do front (`apps/web/src/domain/thresholds.ts`) e um teste os confere contra `infra/prometheus/alerts.yml`.
-- **Atenção, a partir dos alertas:** conexões SSE acima de 90% da capacidade, buffer de replay acima de 90%, requisição esperando no pool do banco, erro de publicação no último minuto.
-- **Limiares próprios do painel (não vêm de `alerts.yml`):** respostas 5xx acima de 0,1% (atenção) e 1% (crítico); lag p95 da difusão SSE acima de 50 ms (atenção) e a partir de 200 ms (crítico); crítico também em 100% da capacidade SSE e com o Redis desconectado. São escolhas de apresentação, a calibrar com dados reais.
-- **Sem dado, não é zero:** com a coleta falhando, os placares mostram "sem dados" e o banner indica "Sem dados" (equivalente ao alerta `ApiDown` após 30 s).
+**`/comparacao`** responde "quanto o banco economiza com eventos e quanto isso custa?". Mostra polling e eventos lado a lado, cada um com KPIs (requisições HTTP deste painel em req/min, entrega p50 e p95, recebidos/s) e uma tabela compacta, um gráfico de requisições acumuladas e o cartão "Referência do benchmark". Esse cartão lê `features/compare/benchmark-reference.json`, gerado por `sync-benchmark-reference.mjs` a partir de `results/example-report.json` e conferido por teste; é rotulado como referência e nunca se mistura com os valores ao vivo. A página dobra a carga (dois feeds ao mesmo tempo); a medição oficial é o `make bench`, com a aba fechada.
+
+**`/telemetry`** responde "o sistema está saudável e para onde vai o custo, banco ou API?", em ordem de leitura: veredito (pílula de saúde e faixa de atenção com espaço reservado), sete KPIs (leituras no banco, requisições na API, lag no servidor p95, erros 5xx, conexões SSE, fan-out e CPU da API), o fluxo do evento (POST, Postgres, Redis PUBLISH, gateway, SSE) com a taxa em cada etapa, quatro gráficos (carga no banco por `kind`, requisições por `kind`, latência p95 contra os SLOs, custo na API) e detalhes em abas (latência, erros, saturação, eventos).
+
+- **Taxas e quantis:** taxas vêm da diferença entre duas coletas de contadores (reinício não gera taxa negativa e aparece como "API reiniciada"); quantis de histograma usam interpolação linear em janela móvel, e abaixo de 20 amostras o painel mostra "amostra insuficiente".
+- **`kind`:** `db_queries_total` e `http_requests_total` são rotulados com `snapshot`, `poll`, `resync`, `write` e `other` (RF-014), de modo que o custo por tipo de requisição é medido no servidor, não inferido. `resync` só existe nas métricas HTTP.
+- **Estados:** ok não mostra chip; atenção e crítico mostram ícone e texto; "sem dados" não é zero. Acima de 3 intervalos sem coleta, os KPIs esmaecem como "desatualizado" e o último valor não aparece como atual.
+- **Limiares:** ficam em um único módulo (`apps/web/src/domain/thresholds.ts`), cada um com a origem (`alerts.yml`, SLO ou escolha de apresentação), e um teste os confere contra `infra/prometheus/alerts.yml`. Os de escolha de apresentação (5xx acima de 0,1% e 1%, lag do servidor acima de 50 ms e 200 ms, tolerância de 1 na integridade publicados e recebidos) são a calibrar com dados reais.
+- **Nomes:** "entrega" é a medida no cliente (`Date.now()` no recebimento menos `updatedAt`, com a premissa de relógio único, PRE-02); "lag no servidor" é o histograma `sse_event_lag_seconds`; "requisições" é HTTP; "queries" é o banco.
+- **O que saiu e por quê:** o placar de atraso do event loop (a resolução de 10 ms do `monitorEventLoopDelay` é um artefato, não um atraso real) e o placar do piso de cobertura (um id interno; virou tooltip do buffer de replay).
 - **Fora do experimento:** as coletas de `/metrics` não entram no contador de requisições do painel nem consultam o banco, e o tráfego mostrado exclui `/metrics`, `/healthz`, `/readyz` e `/stream`.
-- **Latência de entrega no cliente:** em `/polling` e `/events` o painel mostra p50 e p95 medidos como `Date.now()` no recebimento menos `updatedAt` do ticket. Premissa: navegador e servidor usam o mesmo relógio (mesma máquina, PRE-02); com relógios diferentes o valor perde o sentido.
-- **Acessibilidade:** cada gráfico tem título, descrição e alternativa em tabela, tooltip por teclado, contraste AA nos temas claro e escuro e respeito a `prefers-reduced-motion`.
+- **Acessibilidade e segurança:** axe sem violações sérias ou críticas em todas as rotas e abas, nos dois temas; navegação por teclado; tabela alternativa por gráfico; `prefers-reduced-motion`; CSP sem `unsafe-inline`, fontes e scripts só da própria origem.
 
 ## 7. Prometheus
 

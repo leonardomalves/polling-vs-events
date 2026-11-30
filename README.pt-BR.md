@@ -63,7 +63,8 @@ make up                   # cria o .env a partir de .env.example (valores só de
 
 | Serviço | URL |
 | --- | --- |
-| Dashboard de telemetria (placares e gráficos dos quatro sinais de ouro, lidos de `/metrics`) | http://localhost:8090/telemetry |
+| Comparação: polling e eventos lado a lado, com a referência do benchmark (página inicial) | http://localhost:8090/ |
+| Dashboard de telemetria (KPIs, fluxo do evento e gráficos dos quatro sinais de ouro, lidos de `/metrics`) | http://localhost:8090/telemetry |
 | Painel, modo polling | http://localhost:8090/polling |
 | Painel, modo eventos | http://localhost:8090/events |
 | API | http://localhost:3000 (`/healthz`, `/readyz`, `/metrics`) |
@@ -86,15 +87,15 @@ Medido com `make bench` (perfil completo, 3 repetições alternadas por modo, to
 
 | Métrica (regime estável, 1.000 clientes, 20 escritas/s) | Polling 2 s | Eventos (SSE) | Fonte |
 | --- | --- | --- | --- |
-| Queries/s no banco | 520,2 | 20,2 | `pg_stat_statements` |
-| CPU do banco (% de um núcleo) | 16,9 | 2,2 | estatísticas do Docker Engine |
-| Conexões abertas no banco (média) | 5,8 | 3,1 | `pg_stat_activity` |
-| Latência de entrega P95, escrita até o cliente | 1.901 ms | 41 ms | harness, timestamp `updatedAt` |
-| CPU da API (o custo se desloca para cá) | 40,3 | 88,4 | estatísticas do Docker Engine |
+| Queries/s no banco | 520,6 | 20,5 | `pg_stat_statements` |
+| CPU do banco (% de um núcleo) | 17,6 | 2,4 | estatísticas do Docker Engine |
+| Conexões abertas no banco (média) | 7,7 | 3,5 | `pg_stat_activity` |
+| Latência de entrega P95, escrita até o cliente | 1.902 ms | 45 ms | harness, timestamp `updatedAt` |
+| CPU da API (o custo se desloca para cá) | 42,4 | 90,5 | estatísticas do Docker Engine |
 
-**Vereditos:** queries/s no banco reduzidas em **96,1%** (alvo ≥ 90%, RNF-001: PASS) e P95 de entrega no modo eventos de 41 ms (alvo < 200 ms, RNF-002: PASS). A redução medida bate com a fórmula abaixo (96,2%).
+**Vereditos:** queries/s no banco reduzidas em **96,1%** (alvo ≥ 90%, RNF-001: PASS) e P95 de entrega no modo eventos de 45 ms (alvo < 200 ms, RNF-002: PASS). A redução medida bate com a fórmula abaixo (96,2%).
 
-**O que os números escondem:** a API paga o custo do fan-out. No modo eventos ela usou 88% de um núcleo para manter 1.000 streams abertos, contra 40% no polling. Um único processo Node está perto do limite nesse tamanho, e por isso multi-instância e escala horizontal estão no roadmap.
+**O que os números escondem:** a API paga o custo do fan-out. No modo eventos ela usou 90% de um núcleo para manter 1.000 streams abertos, contra 42% no polling. Um único processo Node está perto do limite nesse tamanho, e por isso multi-instância e escala horizontal estão no roadmap.
 
 **Expectativa de ordem de grandeza (fórmula, não medição):** o polling emite cerca de `CLIENTS / POLL_INTERVAL` leituras por
 segundo independentemente da atividade; com 1.000 clientes a 2 s são cerca de 500 leituras/s mais as escritas. No modo eventos

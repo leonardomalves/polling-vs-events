@@ -5,7 +5,7 @@
  *
  * @project     polling-vs-events
  * @file        eslint.config.js
- * @description Flat ESLint config; keeps the domain layers free of I/O imports.
+ * @description Flat ESLint config; keeps the domain layers free of I/O imports and the web UI layer free of data layers.
  *
  * Copyright (c) 2026 Leonardo Lima
  */
@@ -43,6 +43,24 @@ export default tseslint.config(
             'node:fs',
             'node:net',
             'react',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // ADR 0008: the UI layer (tokens, primitives, patterns) knows nothing about data, I/O or features
+    files: ['apps/web/src/ui/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/lib/**', '**/features/**', '**/domain/**', '**/charts/**', '**/app/**'],
+              message:
+                'src/ui must not import data layers (lib, domain), features, charts or app: pass data in through props.',
+            },
           ],
         },
       ],

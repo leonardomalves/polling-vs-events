@@ -1,0 +1,66 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        DetailsPanel.module.css
+ * @description Details panel: a card with tabs whose panes fill the height and scroll inside when the screen is low (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--space-2) var(--space-3) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .panel > div {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .title {
+    margin-bottom: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.04em;
+    line-height: 18px;
+    text-transform: uppercase;
+  }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+  }
+  .pane[data-stale='true'] {
+    opacity: 0.62;
+  }
+  .charts {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
+  }
+  .charts > * {
+    flex: 1 1 180px;
+    min-height: 180px;
+  }
+  /* a chart card in a column of cards takes its share of the height, never 100% of the whole column */
+  .charts > section[data-fill='true'] {
+    height: auto;
+  }
+  .charts[data-tall='true'] > * {
+    min-height: 300px;
+  }
+}

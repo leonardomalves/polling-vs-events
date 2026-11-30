@@ -15,6 +15,7 @@ Uma decisão vigente só é contrariada por um novo ADR que a substitua; o antig
 | [0005](0005-metodologia-do-benchmark.md) | Metodologia do benchmark | Aceita | Documentação (mitigação do RISK-01 do dossiê) |
 | [0006](0006-pg-direto-sem-orm-e-monorepo-pnpm.md) | `pg` direto sem ORM e monorepo pnpm | Aceita | Documentação |
 | [0007](0007-dashboard-de-telemetria-no-cliente.md) | Dashboard de telemetria lendo `/metrics` no navegador, com gráficos SVG próprios | Aceita |
+| [0008](0008-redesign-do-painel-tokens-e-css-modules.md) | Redesign do painel: tokens com CSS Modules, sem Tailwind nem Radix | Aceita |
 
 ## Relações entre ADRs
 
@@ -25,7 +26,7 @@ Uma decisão vigente só é contrariada por um novo ADR que a substitua; o antig
 
 ## Como propor um novo ADR
 
-1. Copie a estrutura de um ADR existente; numere em sequência (próximo: 0008).
+1. Copie a estrutura de um ADR existente; numere em sequência (próximo: 0009).
 2. Preencha ao menos duas alternativas reais com o motivo do descarte e as consequências negativas.
 3. Adicione a linha neste índice e na tabela de decisões do histórico.
 4. Se substituir outro ADR, marque o antigo como "Substituída por ADR NNNN".

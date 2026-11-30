@@ -1,0 +1,51 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        Tabs.module.css
+ * @description Tabs styles (primitives layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer primitives {
+  .tabs {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .list {
+    display: flex;
+    gap: var(--space-1);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    height: 32px;
+    padding: 0 var(--space-3);
+    margin-bottom: -1px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--text-body);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab:hover {
+    color: var(--ink);
+  }
+  .tab[aria-selected='true'] {
+    border-bottom-color: var(--ink);
+    color: var(--ink);
+  }
+  .panel {
+    flex: 1;
+    min-height: 0;
+    padding-top: var(--gap);
+  }
+  .panel[hidden] {
+    display: none;
+  }
+}

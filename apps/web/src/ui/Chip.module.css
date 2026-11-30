@@ -1,0 +1,37 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        Chip.module.css
+ * @description State chip styles (primitives layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer primitives {
+  .chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    height: 20px;
+    padding: 0 var(--space-2) 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--tint-unknown);
+    color: var(--ink);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .chip[data-level='ok'] {
+    background: var(--tint-ok);
+  }
+  .chip[data-level='attention'] {
+    background: var(--tint-attention);
+  }
+  .chip[data-level='critical'] {
+    background: var(--tint-critical);
+  }
+}

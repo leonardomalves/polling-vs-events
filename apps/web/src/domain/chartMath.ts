@@ -122,6 +122,48 @@ export function areaPath(points: readonly XY[], baselineY: number, maxGapX?: num
     .join('');
 }
 
+/**
+ * SVG path of the band between two lines that share their x positions (a stacked area). A point where
+ * `upper` has no value, or a gap above `maxGapX`, splits the band; a missing `lower` counts as the baseline.
+ */
+export function bandPath(
+  upper: readonly XY[],
+  lower: readonly XY[],
+  baselineY: number,
+  maxGapX?: number,
+): string {
+  const runs = segments(upper, maxGapX).filter((run) => run.length > 1);
+  return runs
+    .map((run) => {
+      const top = run.map((p, i) => `${i === 0 ? 'M' : 'L'}${fixed(p.x)} ${fixed(p.y as number)}`);
+      const bottom = [...run].reverse().map((p) => {
+        const under = lower.find((q) => q.x === p.x);
+        return `L${fixed(p.x)} ${fixed(under?.y ?? baselineY)}`;
+      });
+      return `${top.join('')}${bottom.join('')}Z`;
+    })
+    .join('');
+}
+
+/**
+ * Cumulative sums of series for a stacked chart: `result[k][i]` is the sum of series 0..k at index i.
+ * A missing value counts as zero as long as some series has a value at that index; with none the index is null.
+ */
+export function stackSeries(series: readonly (readonly (number | null)[])[]): (number | null)[][] {
+  const length = Math.max(0, ...series.map((s) => s.length));
+  const out: (number | null)[][] = series.map(() => new Array<number | null>(length).fill(null));
+  for (let i = 0; i < length; i++) {
+    const any = series.some((s) => s[i] !== null && s[i] !== undefined);
+    if (!any) continue;
+    let sum = 0;
+    series.forEach((s, k) => {
+      sum += s[i] ?? 0;
+      (out[k] as (number | null)[])[i] = sum;
+    });
+  }
+  return out;
+}
+
 /** Index of the entry of `xs` (ascending) closest to `x`; -1 when empty. */
 export function nearestIndex(xs: readonly number[], x: number): number {
   if (xs.length === 0) return -1;

@@ -14,6 +14,7 @@ import {
   histogramDelta,
   histogramQuantile,
   readHistogram,
+  totalCount,
   type BucketCount,
   type Histogram,
 } from './histogram';
@@ -29,8 +30,15 @@ import { RingBuffer } from './ringBuffer';
 /** Routes that are not API traffic: scrapes, probes and the long-lived stream. */
 export const EXCLUDED_ROUTES: readonly string[] = ['/metrics', '/healthz', '/readyz', '/stream'];
 
-/** Quantiles use a moving window of at least this long, so that quiet seconds still produce a value. */
-export const QUANTILE_WINDOW_MS = 10_000;
+/**
+ * Quantiles, error ratios and event ratios use a moving window of this length (1 minute), so that quiet
+ * seconds still produce a value and a few slow requests do not swing the number.
+ */
+export const QUANTILE_WINDOW_MS = 60_000;
+/** Window of the rate shown on the rate KPIs (queries and requests per second). */
+export const RATE_WINDOW_MS = 10_000;
+/** A quantile built from fewer observations than this is reported as "amostra insuficiente". */
+export const MIN_QUANTILE_SAMPLES = 20;
 /** Longest history the dashboard keeps and offers (15 minutes). */
 export const MAX_HISTORY_MS = 15 * 60 * 1000;
 
@@ -41,10 +49,24 @@ export const INDICATOR_IDS = [
   'httpP95',
   'dbReads',
   'dbWrites',
+  'dbSnapshot',
+  'dbPoll',
+  'dbWriteKind',
+  'dbOther',
+  'httpSnapshot',
+  'httpPoll',
+  'httpResync',
+  'httpWrite',
+  'httpOther',
+  'httpSamples',
+  'dbSamples',
+  'lagSamples',
   'dbP95',
   'eventsPublished',
   'eventsReceived',
   'eventsSent',
+  'eventsFanout',
+  'eventsGap',
   'sseLagP95',
   'publishErrorsDelta',
   'publishErrorsTotal',
@@ -64,7 +86,10 @@ export const INDICATOR_IDS = [
   'poolWaiting',
   'cpuPct',
   'memBytes',
-  'eventLoopLag',
+  'startTime',
+  'restarted',
+  'replayReplayed',
+  'replayReset',
   'subscriberUp',
 ] as const;
 
@@ -143,12 +168,38 @@ const reason =
   (name: string): LabelFilter =>
   (l) =>
     l['reason'] === name;
+const kindOf =
+  (name: string, base: LabelFilter = () => true): LabelFilter =>
+  (l) =>
+    base(l) && l['kind'] === name;
+
+export const REQUEST_KINDS = ['snapshot', 'poll', 'resync', 'write', 'other'] as const;
+export type RequestKindLabel = (typeof REQUEST_KINDS)[number];
+
+/**
+ * Total of a counter family for one `kind` label. A series only exists after its first increment, so a
+ * missing kind while the family has other series means zero; without the family (or the label, on an
+ * older API) it stays null, never an invented zero.
+ */
+function kindTotal(
+  exp: Exposition,
+  metric: string,
+  kind: string,
+  base: LabelFilter = () => true,
+): number | null {
+  const family = sumSamples(exp, metric, (l) => base(l) && l['kind'] !== undefined);
+  if (family === null) return null;
+  return sumSamples(exp, metric, kindOf(kind, base)) ?? 0;
+}
 const result =
   (name: string): LabelFilter =>
   (l) =>
     l['result'] === name;
 
 interface Readings {
+  startTime: number | null;
+  httpKinds: Record<RequestKindLabel, number | null>;
+  dbKinds: Record<RequestKindLabel, number | null>;
   httpTotal: number | null;
   http5xx: number | null;
   reads: number | null;
@@ -162,14 +213,24 @@ interface Readings {
 
 function readings(exp: Exposition): Readings {
   const httpTotal = sumSamples(exp, 'http_requests_total', apiOnly);
+  const kinds = (metric: string, base: LabelFilter): Record<RequestKindLabel, number | null> => ({
+    snapshot: kindTotal(exp, metric, 'snapshot', base),
+    poll: kindTotal(exp, metric, 'poll', base),
+    resync: kindTotal(exp, metric, 'resync', base),
+    write: kindTotal(exp, metric, 'write', base),
+    other: kindTotal(exp, metric, 'other', base),
+  });
   return {
+    startTime: gaugeValue(exp, 'process_start_time_seconds'),
+    httpKinds: kinds('http_requests_total', apiOnly),
+    dbKinds: kinds('db_queries_total', () => true),
     httpTotal,
     // a counter series only exists after its first increment: no 5xx series while responses exist means zero errors
     http5xx: sumSamples(exp, 'http_requests_total', is5xx) ?? (httpTotal === null ? null : 0),
     reads: sumSamples(exp, 'db_queries_total', op('read')),
     writes: sumSamples(exp, 'db_queries_total', op('write')),
-    published: sumSamples(exp, 'events_published_total'),
-    received: sumSamples(exp, 'events_received_total'),
+    published: sumSamples(exp, 'events_published_total', result('ok')),
+    received: sumSamples(exp, 'events_received_total', result('ok')),
     sent: sumSamples(exp, 'sse_events_sent_total'),
     publishErrors: sumSamples(exp, 'events_published_total', result('error')),
     cpu: gaugeValue(exp, 'process_cpu_seconds_total'),
@@ -215,6 +276,28 @@ export function derivePoint(
           readHistogram(cur.exp, 'sse_event_lag_seconds'),
         );
 
+  const kindRate = (
+    pick: (x: Readings) => Record<RequestKindLabel, number | null>,
+    kind: RequestKindLabel,
+  ): number | null => rate((x) => pick(x)[kind]);
+  // restart: the process start time moved, or a counter that only grows went backwards
+  const restarted =
+    p === null
+      ? null
+      : (p.startTime !== null && c.startTime !== null && p.startTime !== c.startTime) ||
+          [
+            [p.httpTotal, c.httpTotal],
+            [p.reads, c.reads],
+            [p.writes, c.writes],
+            [p.published, c.published],
+            [p.received, c.received],
+            [p.sent, c.sent],
+          ].some(([a, b]) => a !== null && b !== null && (b as number) < (a as number))
+        ? 1
+        : 0;
+  const sentInc = r === null ? null : increaseOf(r.sent, c.sent);
+  const receivedInc = r === null ? null : increaseOf(r.received, c.received);
+  const publishedInc = r === null ? null : increaseOf(r.published, c.published);
   const sseClients = gaugeValue(cur.exp, 'sse_clients_connected');
   const sseMax = gaugeValue(cur.exp, 'sse_max_connections');
   const replaySize = gaugeValue(cur.exp, 'sse_replay_buffer_size');
@@ -231,10 +314,25 @@ export function derivePoint(
     httpP95: histogramQuantile(httpWindow, 0.95),
     dbReads: rate((x) => x.reads),
     dbWrites: rate((x) => x.writes),
+    dbSnapshot: kindRate((x) => x.dbKinds, 'snapshot'),
+    dbPoll: kindRate((x) => x.dbKinds, 'poll'),
+    dbWriteKind: kindRate((x) => x.dbKinds, 'write'),
+    dbOther: kindRate((x) => x.dbKinds, 'other'),
+    httpSnapshot: kindRate((x) => x.httpKinds, 'snapshot'),
+    httpPoll: kindRate((x) => x.httpKinds, 'poll'),
+    httpResync: kindRate((x) => x.httpKinds, 'resync'),
+    httpWrite: kindRate((x) => x.httpKinds, 'write'),
+    httpOther: kindRate((x) => x.httpKinds, 'other'),
+    httpSamples: httpWindow === null ? null : totalCount(httpWindow),
+    dbSamples: dbWindow === null ? null : totalCount(dbWindow),
+    lagSamples: lagWindow === null ? null : totalCount(lagWindow),
     dbP95: histogramQuantile(dbWindow, 0.95),
     eventsPublished: rate((x) => x.published),
     eventsReceived: rate((x) => x.received),
     eventsSent: rate((x) => x.sent),
+    eventsFanout:
+      sentInc === null || receivedInc === null || !(receivedInc > 0) ? null : sentInc / receivedInc,
+    eventsGap: publishedInc === null || receivedInc === null ? null : publishedInc - receivedInc,
     sseLagP95: histogramQuantile(lagWindow, 0.95),
     publishErrorsDelta: p === null ? null : increaseOf(p.publishErrors, c.publishErrors),
     publishErrorsTotal: c.publishErrors,
@@ -254,7 +352,10 @@ export function derivePoint(
     poolWaiting: gaugeValue(cur.exp, 'db_pool_connections', state('waiting')),
     cpuPct: cpuRate === null ? null : cpuRate * 100,
     memBytes: gaugeValue(cur.exp, 'process_resident_memory_bytes'),
-    eventLoopLag: gaugeValue(cur.exp, 'nodejs_eventloop_lag_p99_seconds'),
+    startTime: c.startTime,
+    restarted: restarted === null ? null : Number(restarted),
+    replayReplayed: sumSamples(cur.exp, 'sse_replay_requests_total', result('replayed')),
+    replayReset: sumSamples(cur.exp, 'sse_replay_requests_total', result('reset')),
     subscriberUp: gaugeValue(cur.exp, 'redis_subscriber_connected'),
   };
   return { t: cur.t, v, httpBuckets };
@@ -331,4 +432,20 @@ export function latencyDistribution(points: readonly TelemetryPoint[]): BucketCo
   const last = withBuckets[withBuckets.length - 1]?.httpBuckets ?? null;
   if (withBuckets.length < 2) return [];
   return bucketCounts(histogramDelta(first, last));
+}
+
+/** Mean of an indicator over the last `ms` before the newest point (null when the window has no usable value). */
+export function meanRecent(
+  points: readonly TelemetryPoint[],
+  id: IndicatorId,
+  ms: number,
+): number | null {
+  const last = points[points.length - 1];
+  if (last === undefined) return null;
+  const values: number[] = [];
+  for (const pt of points) {
+    const value = pt.v[id];
+    if (pt.t > last.t - ms && typeof value === 'number') values.push(value);
+  }
+  return values.length === 0 ? null : mean(values);
 }

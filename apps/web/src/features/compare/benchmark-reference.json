@@ -1,0 +1,52 @@
+{
+  "source": "results/example-report.json",
+  "generatedAt": "2026-11-30T13:55:34.003Z",
+  "gitSha": "b21e3113b954d91c103a6f2d5d184b5d6ad13c5d",
+  "reductionPercent": 96.05551990840175,
+  "expectedReductionPercent": 96.15384615384616,
+  "verdicts": {
+    "RNF-001": "PASS",
+    "RNF-002": "PASS",
+    "RNF-003": "PASS"
+  },
+  "params": {
+    "profile": "full",
+    "clients": 1000,
+    "writesPerSecond": 20,
+    "pollIntervalMs": 2000,
+    "durationSeconds": 60,
+    "warmupSeconds": 15,
+    "repeats": 3
+  },
+  "hardware": {
+    "cpuModel": "Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz",
+    "cpuCount": 16,
+    "memGiB": 3.8,
+    "os": "Docker Desktop; Linux 6.18.58.1-microsoft-standard-WSL2 (x64)",
+    "dockerVersion": "29.9.2"
+  },
+  "modes": {
+    "polling": {
+      "validRuns": 3,
+      "queriesPerSecond": 520.55,
+      "readsPerSecond": 500.55,
+      "writesPerSecond": 20,
+      "dbCpuPercent": 17.646327192084613,
+      "apiCpuPercent": 42.44168983337029,
+      "deliveryP50Ms": 999,
+      "deliveryP95Ms": 1902,
+      "writerP95Ms": 4.017097
+    },
+    "events": {
+      "validRuns": 3,
+      "queriesPerSecond": 20.53299111681472,
+      "readsPerSecond": 0.5333333333333333,
+      "writesPerSecond": 19.99966667222213,
+      "dbCpuPercent": 2.428419149625637,
+      "apiCpuPercent": 90.48444107215933,
+      "deliveryP50Ms": 24,
+      "deliveryP95Ms": 45,
+      "writerP95Ms": 40.587323
+    }
+  }
+}

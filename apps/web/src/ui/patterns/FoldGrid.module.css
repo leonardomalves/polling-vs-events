@@ -1,0 +1,72 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        FoldGrid.module.css
+ * @description Fold grid styles: fixed viewport height from 1280x760, normal flow below (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .grid {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cell {
+    min-width: 0;
+    min-height: 0;
+  }
+  .grid[data-columns='2'],
+  .grid[data-columns='3'],
+  .grid[data-columns='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cell[data-span='2'],
+  .cell[data-span='3'],
+  .cell[data-span='4'] {
+    grid-column: 1 / -1;
+  }
+
+  /* wide and tall enough: the page owns exactly one screen and inner regions scroll */
+  @media (min-width: 1280px) and (min-height: 760px) {
+    .grid {
+      height: calc(100dvh - var(--header-h) - var(--footer-h) - 2 * var(--gutter));
+      overflow: hidden;
+    }
+    .grid[data-columns='2'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .grid[data-columns='3'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .grid[data-columns='4'] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .grid[data-rows='fill'] {
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .grid[data-rows='head-fill'] {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .grid[data-rows='head-strip-fill'] {
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    .cell[data-span='2'] {
+      grid-column: span 2;
+    }
+    .cell[data-span='3'] {
+      grid-column: span 3;
+    }
+    .cell[data-span='4'] {
+      grid-column: 1 / -1;
+    }
+    .cell[data-scroll='true'] {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+  }
+}

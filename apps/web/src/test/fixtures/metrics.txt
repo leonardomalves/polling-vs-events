@@ -184,15 +184,16 @@ nodejs_gc_duration_seconds_count{kind="major"} 12
 
 # HELP http_requests_total HTTP requests
 # TYPE http_requests_total counter
-http_requests_total{method="GET",route="/metrics",status="200"} 573
-http_requests_total{method="GET",route="/readyz",status="200"} 545
-http_requests_total{method="OPTIONS",route="*",status="204"} 2
-http_requests_total{method="GET",route="/healthz",status="200"} 1
-http_requests_total{method="GET",route="/tickets",status="200"} 117779
-http_requests_total{method="GET",route="/stream",status="200"} 3013
-http_requests_total{method="POST",route="/tickets",status="201"} 6272
-http_requests_total{method="PATCH",route="/tickets/:id",status="200"} 2742
-http_requests_total{method="GET",route="unknown",status="404"} 12
+http_requests_total{method="GET",route="/metrics",status="200",kind="other"} 573
+http_requests_total{method="GET",route="/readyz",status="200",kind="other"} 545
+http_requests_total{method="OPTIONS",route="*",status="204",kind="other"} 2
+http_requests_total{method="GET",route="/healthz",status="200",kind="other"} 1
+http_requests_total{method="GET",route="/tickets",status="200",kind="snapshot"} 3020
+http_requests_total{method="GET",route="/tickets",status="200",kind="poll"} 114759
+http_requests_total{method="GET",route="/stream",status="200",kind="other"} 3013
+http_requests_total{method="POST",route="/tickets",status="201",kind="write"} 6272
+http_requests_total{method="PATCH",route="/tickets/:id",status="200",kind="write"} 2742
+http_requests_total{method="GET",route="unknown",status="404",kind="other"} 12
 
 # HELP http_request_duration_seconds HTTP request duration
 # TYPE http_request_duration_seconds histogram
@@ -316,8 +317,11 @@ http_request_duration_seconds_count{method="GET",route="unknown",status="404"} 1
 
 # HELP db_queries_total Queries sent to Postgres by the repository
 # TYPE db_queries_total counter
-db_queries_total{op="read"} 118325
-db_queries_total{op="write"} 9014
+db_queries_total{op="read",kind="snapshot"} 3020
+db_queries_total{op="read",kind="poll"} 114759
+db_queries_total{op="read",kind="other"} 546
+db_queries_total{op="read",kind="write"} 0
+db_queries_total{op="write",kind="write"} 9014
 
 # HELP db_query_duration_seconds Query duration as seen by the API
 # TYPE db_query_duration_seconds histogram

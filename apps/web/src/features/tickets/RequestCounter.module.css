@@ -1,0 +1,81 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        RequestCounter.module.css
+ * @description Requests-by-kind card: ranked bars in the entity color of the panel (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .card {
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+  .title {
+    font-size: var(--text-title);
+    font-weight: var(--weight-semibold);
+    line-height: 20px;
+  }
+  .total {
+    color: var(--muted);
+    font-size: var(--text-meta);
+  }
+  .totalLabel {
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .total output {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-semibold);
+  }
+  .list {
+    display: grid;
+    gap: 2px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr) 3.5rem;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 26px;
+    font-size: var(--text-meta);
+  }
+  .label {
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+  .track {
+    fill: var(--hover);
+  }
+  .fill {
+    fill: var(--c, var(--series-1));
+  }
+  .value {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-medium);
+    text-align: right;
+  }
+  .aside {
+    margin-top: var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-meta);
+  }
+}

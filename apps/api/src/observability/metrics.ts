@@ -22,9 +22,9 @@ export interface MetricsRuntime {
 export interface Metrics {
   registry: Registry;
   runtime: MetricsRuntime;
-  httpRequests: Counter<'method' | 'route' | 'status'>;
-  httpDuration: Histogram<'method' | 'route' | 'status'>;
-  dbQueries: Counter<'op'>;
+  httpRequests: Counter<'method' | 'route' | 'status' | 'kind'>;
+  httpDuration: Histogram<'method' | 'route' | 'status' | 'kind'>;
+  dbQueries: Counter<'op' | 'kind'>;
   dbQueryDuration: Histogram<'op'>;
   sseRejected: Counter;
   sseEventsSent: Counter;
@@ -48,20 +48,20 @@ export function createMetrics(opts: {
   const httpRequests = new Counter({
     name: 'http_requests_total',
     help: 'HTTP requests',
-    labelNames: ['method', 'route', 'status'] as const,
+    labelNames: ['method', 'route', 'status', 'kind'] as const,
     registers: [registry],
   });
   const httpDuration = new Histogram({
     name: 'http_request_duration_seconds',
     help: 'HTTP request duration',
-    labelNames: ['method', 'route', 'status'] as const,
+    labelNames: ['method', 'route', 'status', 'kind'] as const,
     buckets: httpBuckets,
     registers: [registry],
   });
   const dbQueries = new Counter({
     name: 'db_queries_total',
-    help: 'Queries sent to Postgres by the repository',
-    labelNames: ['op'] as const,
+    help: 'Queries sent to Postgres by the repository (op: read/write; kind: snapshot/poll/write/other, resync is HTTP-only)',
+    labelNames: ['op', 'kind'] as const,
     registers: [registry],
   });
   const dbQueryDuration = new Histogram({
@@ -167,7 +167,15 @@ export function createMetrics(opts: {
   });
 
   // make the label series exist from the start so dashboards and tests see zeros, not gaps
-  for (const op of ['read', 'write']) dbQueries.inc({ op }, 0);
+  for (const [op, kind] of [
+    ['read', 'snapshot'],
+    ['read', 'poll'],
+    ['read', 'other'],
+    ['read', 'write'], // tickets.update_probe is a SELECT issued on behalf of a write
+    ['write', 'write'],
+  ] as const) {
+    dbQueries.inc({ op, kind }, 0);
+  }
   for (const reason of ['slow', 'error', 'shutdown']) sseClientsDropped.inc({ reason }, 0);
   for (const result of ['none', 'replayed', 'reset']) sseReplayRequests.inc({ result }, 0);
   for (const result of ['ok', 'error']) eventsPublished.inc({ result }, 0);

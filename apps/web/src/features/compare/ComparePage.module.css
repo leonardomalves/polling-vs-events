@@ -1,0 +1,62 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        ComparePage.module.css
+ * @description Compare page grid: page header, two panels and a 232 px bottom band; one screen from 1280x760, normal flow below (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .page {
+    display: grid;
+    gap: var(--gap);
+    align-content: start;
+  }
+  .panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .chart {
+    min-width: 0;
+    min-height: 16rem;
+  }
+  .reference {
+    min-width: 0;
+  }
+  @media (min-width: 1280px) {
+    .panels {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .bottom {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .chart {
+      grid-column: 1 / span 5;
+    }
+    .reference {
+      grid-column: 6 / span 7;
+    }
+  }
+  /* wide and tall enough: one screen, the tables scroll inside the panels */
+  @media (min-width: 1280px) and (min-height: 760px) {
+    .page {
+      height: var(--fold-h);
+      grid-template-rows: auto minmax(0, 1fr) 232px;
+      overflow: hidden;
+    }
+    .chart {
+      min-height: 0;
+    }
+  }
+}

@@ -1,0 +1,36 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        Gauge.module.css
+ * @description Meter styles: 4 px bar with a limit marker (charts layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer charts {
+  .gauge svg {
+    display: block;
+  }
+  .track {
+    fill: var(--grid);
+  }
+  .fill {
+    fill: var(--series-1);
+  }
+  .fill[data-level='attention'] {
+    fill: var(--level-attention);
+  }
+  .fill[data-level='critical'] {
+    fill: var(--level-critical);
+  }
+  .limit {
+    fill: var(--ink);
+  }
+  @media (forced-colors: active) {
+    .fill {
+      fill: Highlight;
+    }
+  }
+}

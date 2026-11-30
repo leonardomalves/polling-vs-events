@@ -1,0 +1,48 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        StatusIcon.module.css
+ * @description Styles of the state icons.
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer primitives {
+  .icon {
+    flex: none;
+    fill: none;
+  }
+  .fill {
+    fill: var(--level-unknown);
+  }
+  .icon[data-level='ok'] .fill {
+    fill: var(--level-ok);
+  }
+  .icon[data-level='attention'] .fill {
+    fill: var(--level-attention);
+  }
+  .icon[data-level='critical'] .fill {
+    fill: var(--level-critical);
+  }
+  .mark,
+  .markMuted {
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .mark {
+    stroke: var(--icon-mark);
+  }
+  .markMuted {
+    stroke: var(--level-unknown);
+  }
+  .ring {
+    fill: none;
+    stroke: var(--level-unknown);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 2;
+  }
+}

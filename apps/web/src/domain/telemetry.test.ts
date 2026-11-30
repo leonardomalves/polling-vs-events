@@ -17,6 +17,7 @@ import {
   increaseOf,
   isApiRoute,
   latencyDistribution,
+  meanRecent,
   pickReference,
   rateOf,
   seriesOf,
@@ -172,7 +173,8 @@ describe('derivePoint', () => {
     expect(p.v.poolWaiting).toBe(0);
     expect(p.v.poolTotal).toBe(1);
     expect(p.v.memBytes).toBeGreaterThan(1e6);
-    expect(p.v.eventLoopLag).toBeGreaterThan(0);
+    expect(p.v.startTime).toBeGreaterThan(1e9);
+    expect(p.v.restarted).toBe(0);
     expect(p.v.subscriberUp).toBe(1);
     expect(p.v.droppedSlow).toBe(0);
     expect(p.v.rejectedTotal).toBe(0);
@@ -278,5 +280,151 @@ describe('latencyDistribution', () => {
       pointAt(T0 + 2000, {}, { bounds, cumulative: [1, 1, 1] }),
     ];
     expect(latencyDistribution(reset)).toEqual([]);
+  });
+});
+
+/** An exposition with the `kind` label the API puts on queries and requests. */
+function kinds(o: {
+  snapshot?: number;
+  poll?: number;
+  write?: number;
+  other?: number;
+  start?: number;
+  published?: number;
+  received?: number;
+  sent?: number;
+  lag?: number;
+  replayed?: number;
+  reset?: number;
+}): string {
+  return [
+    `process_start_time_seconds ${o.start ?? 1000}`,
+    `http_requests_total{method="GET",route="/tickets",status="200",kind="snapshot"} ${o.snapshot ?? 0}`,
+    `http_requests_total{method="GET",route="/tickets",status="200",kind="poll"} ${o.poll ?? 0}`,
+    `http_requests_total{method="POST",route="/tickets",status="201",kind="write"} ${o.write ?? 0}`,
+    `http_requests_total{method="GET",route="/metrics",status="200",kind="other"} 99`,
+    `db_queries_total{op="read",kind="snapshot"} ${o.snapshot ?? 0}`,
+    `db_queries_total{op="read",kind="poll"} ${o.poll ?? 0}`,
+    `db_queries_total{op="write",kind="write"} ${o.write ?? 0}`,
+    `db_queries_total{op="read",kind="other"} ${o.other ?? 0}`,
+    `events_published_total{result="ok"} ${o.published ?? 0}`,
+    `events_published_total{result="error"} 7`,
+    `events_received_total{result="ok"} ${o.received ?? 0}`,
+    `sse_events_sent_total ${o.sent ?? 0}`,
+    `sse_event_lag_seconds_bucket{le="0.05"} ${o.lag ?? 0}`,
+    `sse_event_lag_seconds_bucket{le="+Inf"} ${o.lag ?? 0}`,
+    `sse_replay_requests_total{result="replayed"} ${o.replayed ?? 0}`,
+    `sse_replay_requests_total{result="reset"} ${o.reset ?? 0}`,
+  ].join('\n');
+}
+
+describe('rates by kind, as labelled by the API', () => {
+  it('splits queries and requests by kind, without /metrics in the requests', () => {
+    const a = snap(T0, kinds({ snapshot: 10, poll: 100, write: 20, other: 5 }));
+    const b = snap(T0 + 2000, kinds({ snapshot: 14, poll: 300, write: 26, other: 6 }));
+    const p = derivePoint(a, b);
+    expect(p.v.dbSnapshot).toBe(2);
+    expect(p.v.dbPoll).toBe(100);
+    expect(p.v.dbWriteKind).toBe(3);
+    expect(p.v.dbOther).toBe(0.5);
+    expect(p.v.httpSnapshot).toBe(2);
+    expect(p.v.httpPoll).toBe(100);
+    expect(p.v.httpWrite).toBe(3);
+    // the only "other" request is the /metrics scrape, which is not API traffic
+    expect(p.v.httpOther).toBe(0);
+  });
+
+  it('a kind with no series yet is zero while the family has others, and null on an older API', () => {
+    const withLabel = (text: string) => derivePoint(snap(T0, text), snap(T0 + 2000, text));
+    expect(withLabel(kinds({})).v.httpResync).toBe(0);
+    const old = 'http_requests_total{method="GET",route="/tickets",status="200"} 5';
+    const p = derivePoint(snap(T0, old), snap(T0 + 2000, old));
+    expect(p.v.httpPoll).toBeNull();
+    expect(p.v.dbPoll).toBeNull();
+    expect(p.v.httpRps).toBe(0);
+  });
+});
+
+describe('windows, samples and integrity of the events', () => {
+  it('counts the observations of the window and takes the lag quantile from the reference', () => {
+    const ref = snap(T0, kinds({ lag: 100 }));
+    const cur = snap(T0 + 60_000, kinds({ lag: 150 }));
+    const p = derivePoint(ref, cur, ref);
+    expect(p.v.lagSamples).toBe(50);
+    expect(p.v.sseLagP95).toBeGreaterThan(0);
+    expect(p.v.httpSamples).toBeNull();
+  });
+
+  it('computes the fan-out and the gap between published and received (errors do not count as published)', () => {
+    const ref = snap(T0, kinds({ published: 100, received: 100, sent: 300 }));
+    const ok = derivePoint(
+      ref,
+      snap(T0 + 60_000, kinds({ published: 160, received: 160, sent: 480 })),
+      ref,
+    );
+    expect(ok.v.eventsFanout).toBe(3);
+    expect(ok.v.eventsGap).toBe(0);
+    const lost = derivePoint(
+      ref,
+      snap(T0 + 60_000, kinds({ published: 160, received: 150, sent: 450 })),
+      ref,
+    );
+    expect(lost.v.eventsGap).toBe(10);
+    expect(lost.v.eventsFanout).toBe(3);
+    const idle = derivePoint(
+      ref,
+      snap(T0 + 60_000, kinds({ published: 100, received: 100, sent: 300 })),
+      ref,
+    );
+    expect(idle.v.eventsFanout).toBeNull();
+    expect(idle.v.eventsGap).toBe(0);
+    expect(derivePoint(null, snap(T0, kinds({}))).v.eventsGap).toBeNull();
+  });
+
+  it('reads the since-start counters of the replay', () => {
+    const p = derivePoint(null, snap(T0, kinds({ replayed: 99, reset: 1 })));
+    expect(p.v.replayReplayed).toBe(99);
+    expect(p.v.replayReset).toBe(1);
+  });
+});
+
+describe('restarts', () => {
+  it('flags a restart when the process start time moves or a counter goes backwards', () => {
+    const before = snap(T0, kinds({ start: 1000, poll: 500 }));
+    expect(
+      derivePoint(before, snap(T0 + 2000, kinds({ start: 1000, poll: 520 }))).v.restarted,
+    ).toBe(0);
+    expect(
+      derivePoint(before, snap(T0 + 2000, kinds({ start: 2000, poll: 520 }))).v.restarted,
+    ).toBe(1);
+    expect(derivePoint(before, snap(T0 + 2000, kinds({ start: 1000, poll: 5 }))).v.restarted).toBe(
+      1,
+    );
+    expect(
+      derivePoint(
+        snap(T0, kinds({ start: 1000, published: 50 })),
+        snap(T0 + 2000, kinds({ start: 1000, published: 3 })),
+      ).v.restarted,
+    ).toBe(1);
+    expect(derivePoint(null, before).v.restarted).toBeNull();
+  });
+});
+
+describe('meanRecent', () => {
+  const at = (t: number, v: number | null): TelemetryPoint => ({
+    t,
+    v: { dbReads: v } as unknown as TelemetryPoint['v'],
+    httpBuckets: null,
+  });
+
+  it('averages the usable values of the last window and ignores gaps', () => {
+    const points = [at(T0, 100), at(T0 + 5000, 10), at(T0 + 8000, null), at(T0 + 12_000, 20)];
+    expect(meanRecent(points, 'dbReads', 10_000)).toBe(15);
+    expect(meanRecent(points, 'dbReads', 60_000)).toBe((100 + 10 + 20) / 3);
+  });
+
+  it('is null without points or without a usable value in the window', () => {
+    expect(meanRecent([], 'dbReads', 10_000)).toBeNull();
+    expect(meanRecent([at(T0, null)], 'dbReads', 10_000)).toBeNull();
   });
 });

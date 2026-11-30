@@ -63,7 +63,8 @@ make up                   # creates .env from .env.example (dev-only values, no 
 
 | Service | URL |
 | --- | --- |
-| Telemetry dashboard (scoreboards and charts of the four golden signals, read from `/metrics`) | http://localhost:8090/telemetry |
+| Comparison: polling and events side by side, with the benchmark reference (start page) | http://localhost:8090/ |
+| Telemetry dashboard (KPIs, event flow and charts of the four golden signals, read from `/metrics`) | http://localhost:8090/telemetry |
 | Panel, polling mode | http://localhost:8090/polling |
 | Panel, events mode | http://localhost:8090/events |
 | API | http://localhost:3000 (`/healthz`, `/readyz`, `/metrics`) |
@@ -86,15 +87,15 @@ Measured with `make bench` (full profile, 3 alternating repetitions per mode, al
 
 | Metric (steady state, 1,000 clients, 20 writes/s) | Polling 2 s | Events (SSE) | Source |
 | --- | --- | --- | --- |
-| Database queries/s | 520.2 | 20.2 | `pg_stat_statements` |
-| Database CPU (% of one core) | 16.9 | 2.2 | Docker Engine stats |
-| Open database connections (mean) | 5.8 | 3.1 | `pg_stat_activity` |
-| Delivery latency P95, write to client | 1,901 ms | 41 ms | harness, `updatedAt` timestamp |
-| API CPU (the cost moves here) | 40.3 | 88.4 | Docker Engine stats |
+| Database queries/s | 520.6 | 20.5 | `pg_stat_statements` |
+| Database CPU (% of one core) | 17.6 | 2.4 | Docker Engine stats |
+| Open database connections (mean) | 7.7 | 3.5 | `pg_stat_activity` |
+| Delivery latency P95, write to client | 1,902 ms | 45 ms | harness, `updatedAt` timestamp |
+| API CPU (the cost moves here) | 42.4 | 90.5 | Docker Engine stats |
 
-**Verdicts:** database queries/s reduced by **96.1%** (target ≥ 90%, RNF-001: PASS) and events-mode P95 delivery latency of 41 ms (target < 200 ms, RNF-002: PASS). The measured reduction matches the formula below (96.2%).
+**Verdicts:** database queries/s reduced by **96.1%** (target ≥ 90%, RNF-001: PASS) and events-mode P95 delivery latency of 45 ms (target < 200 ms, RNF-002: PASS). The measured reduction matches the formula below (96.2%).
 
-**What the numbers hide:** the API pays the fan-out cost. In events mode it used 88% of one core to hold 1,000 open streams, against 40% in polling mode. A single Node process is close to its limit at this size, which is why multi-instance and horizontal scaling are on the roadmap.
+**What the numbers hide:** the API pays the fan-out cost. In events mode it used 90% of one core to hold 1,000 open streams, against 42% in polling mode. A single Node process is close to its limit at this size, which is why multi-instance and horizontal scaling are on the roadmap.
 
 **Back-of-the-envelope expectation (formula, not a measurement):** polling issues about `CLIENTS / POLL_INTERVAL` reads per
 second regardless of activity, so 1,000 clients at 2 s means about 500 reads/s plus the writes. In events mode steady-state

@@ -34,6 +34,8 @@ export interface EventsOptions {
   resetJitterMs: number;
   /** 0 disables the optional resync. */
   resyncSeconds: number;
+  /** False keeps the hook idle (a page that owns both hooks uses only one). */
+  enabled?: boolean;
   createEventSource?: (url: string) => EventSourceLike;
   random?: () => number;
   now?: () => number;
@@ -53,7 +55,7 @@ function defaultFactory(url: string): EventSourceLike {
 }
 
 export function useTicketsEvents(options: EventsOptions): EventsFeed {
-  const { api, snapshotLimit, resetJitterMs: jitterMax, resyncSeconds } = options;
+  const { api, snapshotLimit, resetJitterMs: jitterMax, resyncSeconds, enabled = true } = options;
   // injected helpers may change identity on every render; they must not restart the effect
   const helpers = useRef({
     createEventSource: options.createEventSource,
@@ -71,6 +73,7 @@ export function useTicketsEvents(options: EventsOptions): EventsFeed {
   const [resets, setResets] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const rand = (): number => (helpers.current.random ?? Math.random)();
     const clock = (): number => (helpers.current.now ?? Date.now)();
     const factory = (url: string): EventSourceLike =>
@@ -193,7 +196,7 @@ export function useTicketsEvents(options: EventsOptions): EventsFeed {
       if (restartTimer !== undefined) clearTimeout(restartTimer);
       if (resyncTimer !== undefined) clearInterval(resyncTimer);
     };
-  }, [api, snapshotLimit, jitterMax, resyncSeconds]);
+  }, [api, snapshotLimit, jitterMax, resyncSeconds, enabled]);
 
   const tickets = useMemo(() => sortedTickets(store), [store]);
   return { tickets, state, error, resets };

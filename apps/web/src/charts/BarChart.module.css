@@ -1,0 +1,58 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        BarChart.module.css
+ * @description Distribution bar chart styles (charts layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer charts {
+  .bars {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    overflow: auto;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 7.5rem;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-meta);
+    font-variant-numeric: tabular-nums;
+  }
+  .label {
+    color: var(--muted);
+    text-align: right;
+  }
+  .svg {
+    display: block;
+  }
+  .track {
+    fill: var(--grid);
+  }
+  .fill {
+    fill: var(--series-1);
+  }
+  .share {
+    color: var(--muted);
+  }
+  .empty {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    min-height: 3rem;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-control);
+    color: var(--muted);
+    font-size: var(--text-body);
+  }
+  @media (forced-colors: active) {
+    .fill {
+      fill: Highlight;
+    }
+  }
+}

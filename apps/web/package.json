@@ -8,12 +8,17 @@
   "author": "Leonardo Lima",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/check-bundle-size.mjs",
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "sync:benchmark": "node scripts/sync-benchmark-reference.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --coverage"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
+    "lucide-react": "^1.84.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

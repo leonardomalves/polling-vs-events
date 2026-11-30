@@ -22,6 +22,18 @@ function json(body: unknown, status = 200): Response {
 }
 
 describe('createApi', () => {
+  it('RF-014: only the resync request names its kind in the x-pve-kind header', async () => {
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(json(page([]))));
+    const api = createApi({ baseUrl: 'http://api.test', fetchFn });
+    await api.snapshot(10);
+    await api.listSince(1);
+    await api.listSince(1, 'resync');
+    const headers = fetchFn.mock.calls.map((c) => (c[1]?.headers ?? {}) as Record<string, string>);
+    expect(headers[0]).not.toHaveProperty('x-pve-kind');
+    expect(headers[1]).not.toHaveProperty('x-pve-kind');
+    expect(headers[2]?.['x-pve-kind']).toBe('resync');
+  });
+
   it('builds the snapshot, since and stream URLs and counts each request by kind', async () => {
     const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(json(page([]))));
     const counter = createRequestCounter();

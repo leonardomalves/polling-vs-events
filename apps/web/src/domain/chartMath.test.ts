@@ -18,6 +18,8 @@ import {
   niceScale,
   segments,
   timeTicks,
+  bandPath,
+  stackSeries,
 } from './chartMath';
 
 describe('niceScale', () => {
@@ -96,6 +98,42 @@ describe('paths', () => {
   it('generates a path with one command per point for N points', () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ x: i, y: i % 7 }));
     expect(linePath(many).match(/[ML]/g)).toHaveLength(50);
+  });
+});
+
+describe('stacked areas', () => {
+  it('stackSeries adds the series up, counting a missing value as zero while another has one', () => {
+    const stacked = stackSeries([
+      [1, null, null, 4],
+      [2, 3, null, null],
+    ]);
+    expect(stacked[0]).toEqual([1, 0, null, 4]);
+    expect(stacked[1]).toEqual([3, 3, null, 4]);
+    expect(stackSeries([])).toEqual([]);
+  });
+
+  it('bandPath fills between the upper and the lower line and splits at gaps', () => {
+    const upper = [
+      { x: 0, y: 10 },
+      { x: 10, y: 12 },
+      { x: 20, y: null },
+      { x: 30, y: 8 },
+      { x: 40, y: 9 },
+    ];
+    const lower = [
+      { x: 0, y: 20 },
+      { x: 10, y: 20 },
+      { x: 20, y: 20 },
+      { x: 30, y: 20 },
+      { x: 40, y: 20 },
+    ];
+    const d = bandPath(upper, lower, 30);
+    expect(d.match(/Z/g)).toHaveLength(2);
+    expect(d).toContain('M0 10L10 12L10 20L0 20Z');
+    // without a lower line the band closes on the baseline
+    expect(bandPath(upper.slice(0, 2), [], 30)).toBe('M0 10L10 12L10 30L0 30Z');
+    // a single point makes no band
+    expect(bandPath([{ x: 0, y: 1 }], [], 30)).toBe('');
   });
 });
 

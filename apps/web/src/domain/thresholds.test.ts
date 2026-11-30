@@ -26,6 +26,26 @@ function point(v: Partial<Record<IndicatorId, number | null>>, t = NOW): Telemet
   return { t, v: v as TelemetryPoint['v'], httpBuckets: null };
 }
 
+describe('THRESHOLDS origins', () => {
+  it('labels every limit with where it comes from; limits not in alerts.yml are presentation choices', () => {
+    const all = Object.entries(THRESHOLDS).filter(
+      (
+        entry,
+      ): entry is [string, (typeof THRESHOLDS)[keyof typeof THRESHOLDS] & { origin: string }] =>
+        typeof entry[1] === 'object',
+    );
+    expect(all.length).toBeGreaterThanOrEqual(7);
+    for (const [name, limit] of all) {
+      expect(['alerts.yml', 'slo', 'presentation'], name).toContain(limit.origin);
+    }
+    expect(THRESHOLDS.sseCapacityPct.origin).toBe('alerts.yml');
+    expect(THRESHOLDS.sseCapacityPct.criticalOrigin).toBe('presentation');
+    expect(THRESHOLDS.httpErrorPct.criticalOrigin).toBe('presentation');
+    expect(THRESHOLDS.sseLagP95Seconds.origin).toBe('slo');
+    expect(THRESHOLDS.eventsGap.origin).toBe('presentation');
+  });
+});
+
 describe('evaluate', () => {
   it('is unknown without a value, attention above the limit and critical at the critical limit', () => {
     expect(evaluate(null, THRESHOLDS.sseCapacityPct)).toBe('unknown');
@@ -46,6 +66,7 @@ describe('levelsFor', () => {
         replayFillPct: 91,
         poolWaiting: 2,
         sseLagP95: 0.3,
+        lagSamples: 50,
         httpErrorPct: 0.5,
         httpRps: 3,
       }),
@@ -57,6 +78,24 @@ describe('levelsFor', () => {
     expect(l['error-rate']).toBe('attention');
     expect(l['http-rps']).toBe('ok');
     expect(l['cpu']).toBe('unknown');
+  });
+
+  it('does not judge a quantile built from fewer than 20 samples', () => {
+    const lag = (samples: number | null) =>
+      levelsFor([point({ sseLagP95: 0.9, lagSamples: samples })])['sse-lag-p95'];
+    expect(lag(19)).toBe('unknown');
+    expect(lag(0)).toBe('unknown');
+    expect(lag(null)).toBe('unknown');
+    expect(lag(20)).toBe('critical');
+  });
+
+  it('flags lost events: published above received by more than one, over the window', () => {
+    const gap = (value: number | null) => levelsFor([point({ eventsGap: value })]).fanout;
+    expect(gap(null)).toBe('unknown');
+    expect(gap(0)).toBe('ok');
+    expect(gap(1)).toBe('ok');
+    expect(gap(2)).toBe('attention');
+    expect(gap(-5)).toBe('ok');
   });
 
   it('flags publish errors seen in the last minute only', () => {
@@ -125,11 +164,19 @@ describe('summarizeHealth', () => {
   it('is Degradado with reasons, critical ones first', () => {
     const s = summarizeHealth({
       ...base,
-      points: [point({ sseClientsPct: 95, sseLagP95: 0.5, poolWaiting: 0, subscriberUp: 1 })],
+      points: [
+        point({
+          sseClientsPct: 95,
+          sseLagP95: 0.5,
+          lagSamples: 100,
+          poolWaiting: 0,
+          subscriberUp: 1,
+        }),
+      ],
     });
     expect(s.health).toBe('degraded');
     expect(s.label).toBe('Degradado');
-    expect(s.reasons[0]).toContain('lag da difusão SSE');
+    expect(s.reasons[0]).toContain('lag no servidor');
     expect(s.reasons.some((r) => r.includes('capacidade de conexões SSE'))).toBe(true);
   });
 

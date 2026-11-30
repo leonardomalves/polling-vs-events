@@ -169,6 +169,13 @@ Fora do invariante, por ser limitação declarada: processo da API morrendo entr
 | UT-077 | Latência de entrega medida no cliente (p50, p95) e eventos/s | US-006-CA-09 |
 | UT-078 | A coleta de `/metrics` não entra no contador de requisições do painel | US-006-CA-08 |
 | UT-079 | Formatação pt-BR de valores e unidades | US-006-CA-01 |
+| UT-080 | View-model da telemetria: KPIs, estados, textos e limiares sem renderizar a página | US-007-CA-04, CA-05 |
+| UT-081 | KPI: altura fixa, estados ok/atenção/crítico, sem chip em ok, "sem dados" | US-007-CA-04 |
+| UT-082 | DataTable: cabeçalho fixo, limite de linhas, rolagem interna por teclado | US-007-CA-01 |
+| UT-083 | Abas: ARIA, teclado, painel oculto não focável | US-007-CA-07 |
+| UT-084 | Referência do benchmark lida de `example-report.json` com data e hardware | US-007-CA-03 |
+| UT-085 | Taxa por tipo (`kind`) e fluxo do evento | US-007-CA-09 |
+| UT-090 | Rótulo `kind` derivado da rota e do método | US-007-CA-09 |
 | UT-060 | Percentil por rank mais próximo | RNF-002 |
 | UT-061 | Redução, mediana e intervalo; validade RN-008; vereditos | US-001-CA-01, CA-04, RF-004 |
 | UT-062 | `report.md` traz parâmetros, hardware, ambos os modos e execuções inválidas | US-001-CA-01, CA-03, RF-008 |
@@ -208,6 +215,9 @@ Fora do invariante, por ser limitação declarada: processo da API morrendo entr
 | E2E-003 | Evento duplicado: a lista não duplica | US-002-CA-03 |
 | E2E-004 | `/polling`: o contador de requisições cresce no ritmo do intervalo | US-004-CA-01 |
 | E2E-005 | `VITE_POLLING_INTERVAL_MS=5000` reflete-se no intervalo observado | US-004-CA-02 |
+| E2E-007 | Comparação lado a lado: criar ticket nos dois, linha em eventos em menos de 1 s e em polling em até o intervalo + 1 s, contadores, cartão de referência e teclado | US-007-CA-02, CA-03 |
+| E2E-LAYOUT | Sem rolagem em 1440x900 e 1920x1080, nos dois temas, em `/comparacao`, `/polling`, `/events` e em cada aba de `/telemetry`, com 100 tickets; rola sem cortar em 1100x700 e 720x450 | US-007-CA-01, CA-06 |
+| E2E-A11Y | axe sem violação séria ou crítica em cada rota e aba, nos dois temas; sem violação de CSP; nenhuma origem além da API | US-007-CA-07 |
 | E2E-006 | `/telemetry`: placares com valor, gráficos, escrita refletida, tabela alternativa e troca de janela | US-006-CA-01, CA-02, CA-05, CA-06 |
 | OT-001 | Grafana sobe com datasource e dashboard "Polling vs Events" provisionados (consulta à API do Grafana) | US-003-CA-01, RF-007 |
 | OT-002 | Alvos do Prometheus (`api`, `postgres-exporter`, `redis-exporter`, `cadvisor`) em `up`; painéis sem erro | US-003-CA-02, CA-03, RF-007 |

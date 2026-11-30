@@ -1,0 +1,16 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        PanelKpis.module.css
+ * @description Panel KPI strip: the section keeps its width inside the fold grid (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .section {
+    min-width: 0;
+  }
+}

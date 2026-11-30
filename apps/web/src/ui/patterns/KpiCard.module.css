@@ -1,0 +1,287 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        KpiCard.module.css
+ * @description KPI card styles: compact, default and hero heights, level states, capsule, footer, meter slot (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label capsule'
+      'value capsule'
+      'foot foot';
+    grid-template-rows: auto auto 24px;
+    row-gap: 2px;
+    column-gap: var(--space-2);
+    align-content: start;
+    height: var(--kpi-h);
+    min-width: 0;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .card[data-variant='hero'] {
+    height: var(--kpi-h-hero);
+    padding: 10px 12px 8px;
+    border-top: 2px solid var(--c, var(--border-strong));
+    grid-template-rows: auto 1fr 24px;
+  }
+  .card[data-variant='compact'] {
+    height: var(--kpi-h-compact);
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'label label'
+      'value foot';
+    grid-template-rows: auto auto;
+    column-gap: var(--space-3);
+  }
+  /* a cell of a KpiStrip: the strip owns the border and the dividers */
+  .card[data-variant='cell'] {
+    grid-template-areas:
+      'label label'
+      'value capsule'
+      'foot foot';
+    grid-template-rows: auto auto 24px;
+    padding: 8px 14px 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  /* the dashed placeholder of a card without data is only there to keep other variants the same height */
+  .card[data-variant='cell'] .spark[aria-hidden='true'] {
+    display: none;
+  }
+  .card[data-variant='cell'] .label {
+    letter-spacing: 0.02em;
+  }
+  .card[data-variant='cell'] .spark {
+    width: 48px;
+  }
+  /* below 1440 px the seven cells of the telemetry strip need the room for the value and its window */
+  @media (max-width: 1439px) {
+    .card[data-variant='cell'] .capsule {
+      display: none;
+    }
+  }
+  .card[data-variant='cell'] .capsule {
+    align-self: center;
+    width: 28px;
+    height: 28px;
+  }
+  .card[data-emphasis='true'] {
+    background: color-mix(in srgb, var(--c, var(--ink)) 7%, var(--surface));
+    box-shadow: inset 0 2px 0 var(--c, var(--border-strong));
+  }
+  .card[data-emphasis='true'] .capsule {
+    background: var(--c, var(--ink));
+    color: var(--on-ink);
+  }
+  .card[data-stale='true'] {
+    opacity: 0.62;
+  }
+  .card[data-level='attention'] {
+    --c: var(--level-attention);
+    border-color: var(--level-attention);
+    background: var(--tint-attention);
+  }
+  .card[data-level='critical'] {
+    --c: var(--level-critical);
+    border-width: 2px;
+    border-color: var(--level-critical);
+    background: var(--tint-critical);
+    padding: 5px 11px;
+  }
+  .card[data-variant='cell'][data-level='attention'],
+  .card[data-variant='cell'][data-level='critical'] {
+    border-width: 0;
+    padding: 8px 14px 6px;
+    box-shadow: inset 0 -2px 0 var(--c);
+  }
+  .card[data-variant='compact'][data-level='attention'],
+  .card[data-variant='compact'][data-level='critical'] {
+    border-width: 0 0 2px;
+    padding: 8px 12px 6px;
+  }
+
+  .head {
+    grid-area: label;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 18px;
+  }
+  .label {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .info {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -3px -4px -3px auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--subtle);
+    cursor: help;
+  }
+  .info:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+
+  .capsule {
+    grid-area: capsule;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-icon);
+    background: color-mix(in srgb, var(--c, var(--muted)) 14%, transparent);
+    color: var(--c, var(--muted));
+  }
+
+  .value {
+    grid-area: value;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .number {
+    color: var(--ink);
+    font-size: var(--text-kpi);
+    font-weight: var(--weight-semibold);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .card[data-variant='hero'] .number {
+    font-size: var(--text-kpi-lg);
+    line-height: 1.1;
+  }
+  .card[data-variant='compact'] .number {
+    font-size: var(--text-kpi);
+  }
+  .unit {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-body);
+    font-weight: var(--weight-medium);
+    text-overflow: ellipsis;
+  }
+  .empty .number {
+    color: var(--subtle);
+    font-weight: var(--weight-regular);
+  }
+  .number[data-empty='true']::before {
+    content: '—';
+    content: '—' / '';
+  }
+
+  .foot {
+    grid-area: foot;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+    color: var(--muted);
+    font-size: var(--text-meta);
+    line-height: 16px;
+  }
+  .card[data-variant='compact'] .foot {
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+  }
+  .text {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .trend {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+  }
+  .spark {
+    flex: none;
+    width: 64px;
+    height: 24px;
+  }
+  .meter {
+    position: absolute;
+    right: 12px;
+    bottom: 5px;
+    left: 12px;
+    height: 4px;
+  }
+
+  .tooltip {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 6px);
+    left: 0;
+    width: max-content;
+    max-width: min(280px, 90vw);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--raised);
+    box-shadow: var(--shadow-popover);
+    color: var(--ink);
+    font-size: var(--text-meta);
+    line-height: 1.4;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms;
+  }
+  .card:last-child .tooltip {
+    right: 0;
+    left: auto;
+  }
+  .card:hover .tooltip,
+  .card:has(.info:focus-visible) .tooltip {
+    visibility: visible;
+    opacity: 1;
+  }
+  .card[data-tip-dismissed='true'] .tooltip {
+    visibility: hidden;
+    opacity: 0;
+  }
+}

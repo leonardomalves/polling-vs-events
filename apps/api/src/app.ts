@@ -21,6 +21,7 @@ import { installErrorHandling } from './http/errors.js';
 import { registerHealthRoutes, type ReadinessChecks } from './http/routes/health.js';
 import { registerStreamRoutes } from './http/routes/stream.js';
 import { registerTicketRoutes } from './http/routes/tickets.js';
+import { deriveHttpKind, KIND_HEADER } from './observability/kind.js';
 import type { Metrics } from './observability/metrics.js';
 
 export interface AppDeps {
@@ -58,7 +59,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: config.corsOrigins,
     methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Last-Event-ID', 'X-Request-Id'],
+    allowedHeaders: ['Content-Type', 'Last-Event-ID', 'X-Request-Id', 'X-Pve-Kind'],
     exposedHeaders: ['X-Request-Id', 'Location'],
     maxAge: 600,
   });
@@ -76,7 +77,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.addHook('onResponse', (request, reply, done) => {
     const route = request.routeOptions.url ?? 'unknown';
     const durationMs = reply.elapsedTime;
-    const labels = { method: request.method, route, status: String(reply.statusCode) };
+    const kind = deriveHttpKind({
+      method: request.method,
+      route: request.routeOptions.url,
+      hasSince: (request.query as Record<string, unknown> | undefined)?.since !== undefined,
+      header: request.headers[KIND_HEADER],
+    });
+    const labels = { method: request.method, route, status: String(reply.statusCode), kind };
     metrics.httpRequests.inc(labels);
     metrics.httpDuration.observe(labels, durationMs / 1000);
     request.log.info(

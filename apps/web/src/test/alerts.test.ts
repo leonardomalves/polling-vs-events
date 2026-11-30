@@ -10,6 +10,8 @@
  * Copyright (c) 2026 Leonardo Lima
  */
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { THRESHOLDS } from '../domain/thresholds';
 
@@ -17,8 +19,9 @@ describe('THRESHOLDS mirror the alert rules', () => {
   it('uses the limits written in infra/prometheus/alerts.yml', () => {
     let alerts = '';
     try {
+      // a path, not a URL: under jsdom the URL class is not the one node:fs accepts
       alerts = readFileSync(
-        new URL('../../../../infra/prometheus/alerts.yml', import.meta.url),
+        resolve(dirname(fileURLToPath(import.meta.url)), '../../../../infra/prometheus/alerts.yml'),
         'utf8',
       );
     } catch {

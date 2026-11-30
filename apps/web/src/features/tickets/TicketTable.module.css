@@ -1,0 +1,38 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        TicketTable.module.css
+ * @description Ticket table section styles: heading row and a body that gives the table the remaining height (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  .heading {
+    font-size: var(--text-title);
+    font-weight: var(--weight-semibold);
+  }
+  .count {
+    font-variant-numeric: tabular-nums;
+  }
+  .empty {
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+    min-height: 96px;
+    padding: var(--space-4);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-card);
+    color: var(--muted);
+  }
+}

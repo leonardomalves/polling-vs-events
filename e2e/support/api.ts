@@ -53,3 +53,11 @@ export async function publishRaw(message: unknown): Promise<void> {
 export function uniqueTitle(prefix: string): string {
   return `${prefix} ${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
+
+/** Makes sure the API holds at least `count` tickets, creating the missing ones (the snapshot shows 100). */
+export async function ensureTickets(count: number): Promise<void> {
+  const res = await fetch(`${API_URL}/tickets?limit=${count}`);
+  if (!res.ok) throw new Error(`GET /tickets answered ${res.status}`);
+  const page = (await res.json()) as { items: unknown[] };
+  for (let i = page.items.length; i < count; i++) await createTicket(uniqueTitle('layout seed'));
+}

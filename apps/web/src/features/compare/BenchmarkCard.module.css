@@ -1,0 +1,164 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        BenchmarkCard.module.css
+ * @description Benchmark reference card: dense table and metadata list that fit a 232 px band (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: 0;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .heading {
+    min-width: 0;
+  }
+  .title {
+    font-size: var(--text-title);
+    font-weight: var(--weight-semibold);
+    line-height: 20px;
+  }
+  .fixed {
+    color: var(--muted);
+    font-size: var(--text-meta);
+    line-height: 16px;
+  }
+  .reduction {
+    display: inline-flex;
+    flex: none;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 2px var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--hover);
+  }
+  .reductionValue {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-semibold);
+  }
+  .reductionLabel {
+    color: var(--muted);
+    font-size: var(--text-meta);
+  }
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--space-5);
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .table {
+    width: 100%;
+    align-self: start;
+    font-size: var(--text-meta);
+  }
+  .th {
+    height: 22px;
+    padding: 0 var(--space-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--subtle);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+  .th[data-entity]::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .th[data-align='end'],
+  .num {
+    text-align: right;
+  }
+  .rowHead {
+    height: 24px;
+    padding: 0 var(--space-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-weight: var(--weight-regular);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .num {
+    height: 24px;
+    padding: 0 var(--space-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+  }
+  .table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .meta {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    min-width: 0;
+    font-size: var(--text-meta);
+  }
+  .meta > div {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: var(--space-2);
+    line-height: 16px;
+  }
+  .meta dt {
+    color: var(--subtle);
+  }
+  .meta dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 24px;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .note {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--text-meta);
+    line-height: 16px;
+  }
+  @media (max-width: 1279px) {
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

@@ -36,19 +36,22 @@ polling-vs-events/
 │  ├─ dependabot.yml
 │  └─ CODEOWNERS
 ├─ apps/
-│  ├─ web/                            # React + Vite, rotas /polling e /events
-│  │  ├─ Dockerfile                   # build do Vite e nginx
-│  │  ├─ nginx.conf                   # CSP e cabeçalhos de segurança
-│  │  ├─ index.html
+│  ├─ web/                            # React + Vite: /comparacao, /polling, /events, /telemetry (ADR 0008)
+│  │  ├─ Dockerfile                   # build do Vite (com o gate de bundle) e nginx; sem .map na imagem
+│  │  ├─ nginx.conf                   # CSP rígida (sem unsafe-inline) e cabeçalhos de segurança
+│  │  ├─ scripts/                     # check-bundle-size.mjs, sync-benchmark-reference.mjs
 │  │  ├─ vite.config.ts
 │  │  └─ src/
-│  │     ├─ main.tsx                  # roteador: / -> /telemetry; /telemetry; /polling; /events
-│  │     ├─ routes/PollingPage.tsx
-│  │     ├─ routes/EventsPage.tsx
-│  │     ├─ components/               # TicketTable, ModeBadge, ConnectionStatus, RequestCounter, NewTicketButton
-│  │     ├─ domain/ticketStore.ts     # applyTicket idempotente por version (puro, testado)
-│  │     ├─ domain/pollingInterval.ts # parse e limites do intervalo (UT-053)
-│  │     └─ lib/                      # api.ts, useTicketsPolling.ts, useTicketsEvents.ts
+│  │     ├─ main.tsx                  # entrada; ordem dos CSS é verificada pelo gate de bundle
+│  │     ├─ app/                      # Layout (AppShell), router com React.lazy: / -> /comparacao
+│  │     ├─ ui/                       # tokens.css (@layer), primitivas (Button, Tabs, Chip...) e padrões
+│  │     │  └─ patterns/              # PageHeader, KpiCard, KpiStrip, ChartCard, DataTable, FoldGrid, AppShell
+│  │     ├─ charts/                   # LineChart, BarChart, Sparkline, Gauge (SVG próprio, medem o contêiner)
+│  │     ├─ features/compare/         # /comparacao: dois painéis, gráfico acumulado, referência do benchmark
+│  │     ├─ features/telemetry/       # /telemetry: telemetryView.ts (puro), KPIs, fluxo, gráficos, abas
+│  │     ├─ features/tickets/         # TicketsPage (polling e eventos), useTicketsFeed, tabela, KPIs
+│  │     ├─ domain/                   # puro, sem I/O: ticketStore, prometheus, histogram, thresholds, format...
+│  │     └─ lib/                      # api.ts, hooks de coleta (useTelemetry, polling, eventos)
 │  └─ api/                            # Fastify: REST + gateway SSE
 │     ├─ Dockerfile
 │     ├─ openapi.yaml                 # contrato (03, seção 2)

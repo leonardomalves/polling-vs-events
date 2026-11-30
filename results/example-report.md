@@ -1,6 +1,6 @@
 # Relatório do benchmark: polling vs eventos
 
-Gerado em 2026-11-30T01:55:09.143Z · commit `unknown`
+Gerado em 2026-11-30T13:55:34.003Z · commit `b21e3113b954d91c103a6f2d5d184b5d6ad13c5d`
 
 > **Aviso:** Os valores deste relatório só valem para o hardware e os parâmetros declarados abaixo. Compare as razões entre os modos, não os valores absolutos entre máquinas diferentes.
 
@@ -51,21 +51,21 @@ Mediana e intervalo (mínimo a máximo) das repetições **válidas** de cada mo
 | Métrica | Polling | Eventos (Redis Pub/Sub + SSE) |
 | --- | --- | --- |
 | Repetições válidas / executadas | 3 / 3 | 3 / 3 |
-| Queries/s no banco (total) | 520.2 (520.2 a 520.3) | 20.2 (20.2 a 20.2) |
-| Queries/s no banco (leitura) | 500.2 (500.2 a 500.3) | 0.2 (0.2 a 0.2) |
+| Queries/s no banco (total) | 520.5 (520.5 a 520.6) | 20.5 (20.5 a 20.5) |
+| Queries/s no banco (leitura) | 500.6 (500.5 a 500.6) | 0.5 (0.5 a 0.5) |
 | Queries/s no banco (escrita) | 20.0 (20.0 a 20.0) | 20.0 (20.0 a 20.0) |
-| CPU do banco, média (%) | 16.9 (16.8 a 17.6) | 2.2 (2.2 a 2.3) |
-| CPU do banco, P95 (%) | 19.0 (18.8 a 19.5) | 4.2 (3.9 a 4.4) |
-| Conexões no banco, média | 5.8 (5.6 a 7.0) | 3.1 (3.0 a 4.2) |
-| Conexões no banco, máximo | 6 (6 a 12) | 6 (6 a 7) |
-| CPU da API, média (%) | 40.3 (39.8 a 42.3) | 88.4 (86.5 a 88.8) |
-| Memória da API, máximo (MiB) | 103 (93 a 117) | 111 (107 a 118) |
-| CPU do Redis, média (%) | 1.1 (1.0 a 1.1) | 1.1 (1.1 a 1.1) |
-| Latência de entrega P50 (ms) | 998.0 (997.0 a 999.0) | 23.0 (23.0 a 24.0) |
-| Latência de entrega P95 (ms) | 1901.0 (1901.0 a 1902.0) | 41.0 (41.0 a 45.0) |
-| Latência de entrega P99 (ms) | 1982.0 (1982.0 a 1983.0) | 47.0 (47.0 a 56.0) |
-| Amostras de latência | 1192529 (1190142 a 1194370) | 1203000 (1203000 a 1203000) |
-| Latência de escrita P95 no k6 (ms) | 4.0 (3.5 a 12.2) | 6.7 (6.5 a 37.0) |
+| CPU do banco, média (%) | 17.6 (17.0 a 17.8) | 2.4 (2.4 a 2.7) |
+| CPU do banco, P95 (%) | 19.9 (19.9 a 21.2) | 4.7 (4.1 a 4.9) |
+| Conexões no banco, média | 7.7 (5.1 a 9.7) | 3.5 (3.1 a 3.9) |
+| Conexões no banco, máximo | 14 (8 a 14) | 6 (5 a 8) |
+| CPU da API, média (%) | 42.4 (41.6 a 43.4) | 90.5 (89.5 a 93.3) |
+| Memória da API, máximo (MiB) | 131 (104 a 136) | 122 (119 a 138) |
+| CPU do Redis, média (%) | 1.1 (1.0 a 1.2) | 1.1 (1.0 a 1.2) |
+| Latência de entrega P50 (ms) | 999.0 (998.0 a 999.0) | 24.0 (23.0 a 29.0) |
+| Latência de entrega P95 (ms) | 1902.0 (1901.0 a 1902.0) | 45.0 (42.0 a 92.0) |
+| Latência de entrega P99 (ms) | 1983.0 (1983.0 a 1983.0) | 79.0 (52.0 a 108.0) |
+| Amostras de latência | 1194825 (1190660 a 1196328) | 1204000 (1203000 a 1204000) |
+| Latência de escrita P95 no k6 (ms) | 4.0 (3.6 a 4.3) | 40.6 (32.6 a 86.0) |
 
 ### Redução de queries/s no banco
 
@@ -77,16 +77,16 @@ Razão por repetição (repetições em que os dois modos são válidos):
 
 | Repetição | Queries/s polling | Queries/s eventos | Redução (%) |
 | --- | --- | --- | --- |
-| 1 | 520.3 | 20.2 | 96.1 |
-| 2 | 520.2 | 20.2 | 96.1 |
-| 3 | 520.2 | 20.2 | 96.1 |
+| 1 | 520.6 | 20.5 | 96.1 |
+| 2 | 520.5 | 20.5 | 96.1 |
+| 3 | 520.5 | 20.5 | 96.1 |
 
 ## 4. Veredito dos requisitos
 
 | Requisito | Critério | Veredito | Evidência |
 | --- | --- | --- | --- |
 | RNF-001 | Redução de queries/s no banco ≥ 90% | **PASS** | redução medida 96.1% |
-| RNF-002 | P95 de entrega < 200 ms no modo eventos | **PASS** | P95 de entrega no modo eventos (mediana): 41.0 ms |
+| RNF-002 | P95 de entrega < 200 ms no modo eventos | **PASS** | P95 de entrega no modo eventos (mediana): 45.0 ms |
 | RNF-003 | Relatório gerado com todos os modos executados | **PASS** | 6 execuções registradas |
 
 INCONCLUSIVE significa que não há execução válida suficiente para decidir; nunca é tratado como PASS.
@@ -101,12 +101,12 @@ Queries de leitura do papel `pve_app` entre o início da rampa e o fim da rampa 
 
 | Modo | Repetição | Queries na rampa |
 | --- | --- | --- |
-| Eventos (Redis Pub/Sub + SSE) | 1 | 1003 |
-| Polling | 1 | 3568 |
-| Eventos (Redis Pub/Sub + SSE) | 2 | 1003 |
-| Polling | 2 | 3568 |
-| Eventos (Redis Pub/Sub + SSE) | 3 | 1003 |
-| Polling | 3 | 3565 |
+| Eventos (Redis Pub/Sub + SSE) | 1 | 1008 |
+| Polling | 1 | 3574 |
+| Eventos (Redis Pub/Sub + SSE) | 2 | 1009 |
+| Polling | 2 | 3571 |
+| Eventos (Redis Pub/Sub + SSE) | 3 | 1008 |
+| Polling | 3 | 3568 |
 
 ## 7. Custo deslocado para a API
 
@@ -114,8 +114,8 @@ Menos queries no banco não significa menos trabalho no sistema: o modo eventos 
 
 | Modo | CPU do banco (%) | CPU da API (%) | CPU do Redis (%) | Memória da API máx. (MiB) | Queries/s vistas pela API |
 | --- | --- | --- | --- | --- | --- |
-| Polling | 16.9 (16.8 a 17.6) | 40.3 (39.8 a 42.3) | 1.1 (1.0 a 1.1) | 103 (93 a 117) | 520.2 (520.2 a 520.3) |
-| Eventos (Redis Pub/Sub + SSE) | 2.2 (2.2 a 2.3) | 88.4 (86.5 a 88.8) | 1.1 (1.1 a 1.1) | 111 (107 a 118) | 20.2 (20.2 a 20.2) |
+| Polling | 17.6 (17.0 a 17.8) | 42.4 (41.6 a 43.4) | 1.1 (1.0 a 1.2) | 131 (104 a 136) | 520.5 (520.5 a 520.6) |
+| Eventos (Redis Pub/Sub + SSE) | 2.4 (2.4 a 2.7) | 90.5 (89.5 a 93.3) | 1.1 (1.0 a 1.2) | 122 (119 a 138) | 20.5 (20.5 a 20.5) |
 
 ## 8. Como reproduzir
 

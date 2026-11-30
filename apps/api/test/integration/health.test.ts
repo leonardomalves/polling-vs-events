@@ -100,7 +100,9 @@ describe('health and metrics', () => {
     expect(text).toMatch(/db_pool_connections\{state="(total|idle|waiting)"\}/);
     expect(text).toMatch(/sse_clients_dropped_total\{reason="slow"\}/);
     expect(text).toMatch(/sse_replay_requests_total\{result="reset"\}/);
-    expect(text).toMatch(/http_requests_total\{method="POST",route="\/tickets",status="201"\} 1/);
+    expect(text).toMatch(
+      /http_requests_total\{method="POST",route="\/tickets",status="201",kind="write"\} 1/,
+    );
     expect(text).not.toMatch(/route="\/tickets\/[0-9a-f]{8}-/); // route pattern, not the real path
   });
 

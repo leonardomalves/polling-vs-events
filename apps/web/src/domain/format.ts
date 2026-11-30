@@ -35,13 +35,9 @@ function nf(value: number, maxFraction: number, minFraction = 0): string {
   }).format(value);
 }
 
-/** Digits that keep about three significant figures for small values. */
-function adaptive(value: number): string {
-  const abs = Math.abs(value);
-  if (abs === 0) return nf(0, 0);
-  if (abs < 10) return nf(value, 2);
-  if (abs < 100) return nf(value, 1);
-  return nf(value, 0);
+/** Rates always carry one decimal (a stable width, so the cards do not jitter). */
+function rate(value: number): string {
+  return nf(value, 1, 1);
 }
 
 function make(value: string, unit: string): Formatted {
@@ -52,13 +48,19 @@ export function noData(): Formatted {
   return { value: NO_DATA, unit: '', text: NO_DATA };
 }
 
+/** Replaces the unit of a formatted value, keeping "sem dados" untouched. */
+export function withUnit(f: Formatted, unit: string): Formatted {
+  return f.value === NO_DATA ? f : { value: f.value, unit, text: `${f.value} ${unit}` };
+}
+
 export function formatSeconds(seconds: number): Formatted {
   if (seconds < 0.000_001) return make(nf(0, 0), 'ms');
   if (seconds < 1) {
+    // milliseconds: one decimal below 10 ms, none from 10 ms on; seconds always carry one decimal
     const ms = seconds * 1000;
-    return make(ms < 10 ? nf(ms, 2) : ms < 100 ? nf(ms, 1) : nf(ms, 0), 'ms');
+    return make(ms < 10 ? nf(ms, 1, 1) : nf(ms, 0), 'ms');
   }
-  return make(adaptive(seconds), 's');
+  return make(nf(seconds, 1, 1), 's');
 }
 
 export function formatBytes(bytes: number): Formatted {
@@ -71,15 +73,16 @@ export function formatValue(kind: UnitKind, value: number | null | undefined): F
   if (value === null || value === undefined || !Number.isFinite(value)) return noData();
   switch (kind) {
     case 'reqps':
-      return make(adaptive(value), 'req/s');
+      return make(rate(value), 'req/s');
     case 'qps':
-      return make(adaptive(value), 'consultas/s');
+      return make(rate(value), 'consultas/s');
     case 'evps':
-      return make(adaptive(value), 'eventos/s');
+      return make(rate(value), 'eventos/s');
     case 'seconds':
       return formatSeconds(value);
     case 'percent':
-      return make(Math.abs(value) < 10 ? nf(value, 2) : nf(value, 1), '%');
+      // one decimal, two below 1 %
+      return make(Math.abs(value) < 1 ? nf(value, 2, 2) : nf(value, 1, 1), '%');
     case 'bytes':
       return formatBytes(value);
     case 'cores':

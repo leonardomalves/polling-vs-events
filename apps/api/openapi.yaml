@@ -45,6 +45,15 @@ paths:
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: x-pve-kind
+          in: header
+          required: false
+          description: >
+            Declara que a leitura com `since` é uma ressincronização (RF-014). Só o valor `resync` é
+            reconhecido, e apenas junto com `since`; qualquer outro valor é ignorado e o `kind` da métrica
+            `http_requests_total` segue a regra derivada (`snapshot` sem `since`, `poll` com `since`).
+            Não altera a resposta.
+          schema: { type: string, enum: [resync] }
       responses:
         '200':
           description: Página de tickets

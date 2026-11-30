@@ -11,10 +11,11 @@
  */
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DeliveryScoreboard } from '../components/DeliveryScoreboard';
-import { RequestCounter } from '../components/RequestCounter';
+import { PanelKpis } from '../features/tickets/PanelKpis';
+import type { TicketsPageFeed } from '../features/tickets/useTicketsFeed';
+import { RequestCounter } from '../features/tickets/RequestCounter';
 import type { Ticket } from '../domain/types';
-import { makeTicket } from '../test/helpers';
+import { fakeApi, makeTicket } from '../test/helpers';
 import type { ClientState } from './clientState';
 import { createRequestCounter } from './requestCounter';
 import { useDeliveryStats } from './useDeliveryStats';
@@ -87,26 +88,66 @@ describe('useDeliveryStats', () => {
   });
 });
 
-describe('DeliveryScoreboard', () => {
+function panel(
+  delivery: TicketsPageFeed['delivery'],
+  intervalMs: number | undefined = undefined,
+): TicketsPageFeed {
+  return {
+    mode: intervalMs === undefined ? 'events' : 'polling',
+    feed: { tickets: [], state: 'open', error: null },
+    api: fakeApi(),
+    counter: createRequestCounter(),
+    loaded: true,
+    delivery,
+    intervalMs,
+  } as TicketsPageFeed;
+}
+
+const EMPTY = { count: 0, p50: null, p95: null, perSecond: 0, buckets: [], discarded: 0 };
+
+describe('PanelKpis', () => {
   it('shows "sem dados" until ready and documents the clock premise', () => {
-    const stats = { count: 0, p50: null, p95: null, perSecond: 0, buckets: [], discarded: 0 };
-    const { rerender } = render(<DeliveryScoreboard feed={{ stats, ready: false }} />);
+    const { rerender } = render(
+      <PanelKpis page={panel({ stats: EMPTY, ready: false })} layout="page" ticketCount={0} />,
+    );
     expect(screen.getByTestId('stat-delivery-p50-value').textContent).toBe('sem dados');
     expect(screen.getByTestId('delivery-scoreboard').textContent).toContain('mesmo relógio');
     rerender(
-      <DeliveryScoreboard
-        feed={{
+      <PanelKpis
+        page={panel({
           stats: { count: 3, p50: 38, p95: 50.7, perSecond: 1.5, buckets: [0, 1, 2], discarded: 2 },
           ready: true,
-        }}
+        })}
+        layout="page"
+        ticketCount={7}
       />,
     );
     expect(screen.getByTestId('stat-delivery-p50-value').textContent).toBe('38 ms');
-    expect(screen.getByTestId('stat-delivery-p95-value').textContent).toBe('50,7 ms');
-    expect(screen.getByTestId('stat-delivery-rate-value').textContent).toBe('1,5 eventos/s');
+    expect(screen.getByTestId('stat-delivery-p95-value').textContent).toBe('51 ms');
+    expect(screen.getByTestId('stat-delivery-rate-value').textContent).toBe('1,5 ev/s');
     expect(screen.getByTestId('delivery-scoreboard').textContent).toContain(
       '2 leitura(s) descartada(s)',
     );
+    expect(screen.getByTestId('stat-delivery-p95').textContent).toContain('3 amostras');
+    expect(screen.getByTestId('stat-tickets-value').textContent).toBe('7');
+  });
+
+  it('compares polling with its theoretical expectation, labelled as such', () => {
+    const stats = { count: 4, p50: 900, p95: 1800, perSecond: 0.4, buckets: [], discarded: 0 };
+    render(<PanelKpis page={panel({ stats, ready: true }, 2000)} layout="page" ticketCount={1} />);
+    expect(screen.getByTestId('stat-delivery-p50').textContent).toContain('teórico ≈ 1,0 s');
+    expect(screen.getByTestId('stat-delivery-p95').textContent).toContain('teórico ≈ 1,9 s');
+  });
+
+  it('shows the requests of this panel: rate over 60 s and the total', () => {
+    const page = panel({ stats: EMPTY, ready: true });
+    page.counter.increment('snapshot');
+    page.counter.increment('stream');
+    page.counter.increment('metrics');
+    render(<PanelKpis page={page} layout="compare" ticketCount={0} />);
+    expect(screen.getByTestId('stat-requests-value').textContent).toBe('2 req/min');
+    expect(screen.getByTestId('request-count').textContent).toBe('2');
+    expect(screen.queryByTestId('stat-tickets')).toBeNull();
   });
 });
 
@@ -120,7 +161,7 @@ describe('request counter and /metrics', () => {
       counter.increment('metrics');
       counter.increment('metrics');
     });
-    expect(screen.getByTestId('request-count').textContent).toBe('1');
+    expect(screen.getByTestId('request-count-total').textContent).toBe('1');
     expect(screen.getByTestId('request-count-metrics').textContent).toContain('2');
     expect(counter.getSnapshot().total).toBe(1);
   });

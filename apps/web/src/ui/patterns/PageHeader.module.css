@@ -1,0 +1,84 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        PageHeader.module.css
+ * @description Page header styles: one line of at most 44 px on wide screens (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    min-height: var(--page-head-h);
+  }
+  .heading {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: none;
+    min-width: 0;
+  }
+  .eyebrow {
+    color: var(--subtle);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.06em;
+    line-height: 14px;
+    text-transform: uppercase;
+  }
+  .title {
+    font-size: var(--text-page);
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.01em;
+    line-height: 22px;
+  }
+  .title[data-entity] {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .description {
+    flex: 1 1 12rem;
+    min-width: 0;
+    color: var(--muted);
+    font-size: var(--text-body);
+  }
+  .actions {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (min-width: 1280px) {
+    .header {
+      flex-wrap: nowrap;
+      height: var(--page-head-h);
+    }
+    .actions {
+      flex: none;
+      flex-wrap: nowrap;
+    }
+    .description {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}

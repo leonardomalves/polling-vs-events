@@ -10,6 +10,7 @@
  * Copyright (c) 2026 Leonardo Lima
  */
 import type pg from 'pg';
+import { dbKindFor } from '../observability/kind.js';
 import type { Metrics } from '../observability/metrics.js';
 import type { Priority, Status, Ticket } from '../domain/ticket.js';
 
@@ -90,7 +91,7 @@ export class TicketsRepo {
     name: keyof typeof SQL,
     values: unknown[] = [],
   ): Promise<R[]> {
-    this.metrics.dbQueries.inc({ op });
+    this.metrics.dbQueries.inc({ op, kind: dbKindFor(name) });
     const end = this.metrics.dbQueryDuration.startTimer({ op });
     try {
       const res = await this.pool.query<R>(SQL[name], values);

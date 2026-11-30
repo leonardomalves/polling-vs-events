@@ -1,0 +1,29 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        ThemeToggle.module.css
+ * @description Theme toggle styles (primitives layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer primitives {
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-h);
+    height: var(--control-h);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .toggle:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}

@@ -1,0 +1,192 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        tokens.css
+ * @description Design tokens (colors, type, space, radius, size) in two themes, and the cascade layer order shared by every stylesheet.
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer reset, tokens, base, primitives, components, charts;
+
+@layer tokens {
+  :root {
+    color-scheme: light;
+
+    /* surfaces and ink (cool neutrals) */
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --raised: #ffffff;
+    --hover: #f2f4f7;
+    --border: #e4e7ec;
+    --border-strong: #d0d5dd;
+    --ink: #101828;
+    --muted: #475467;
+    --subtle: #667085;
+    --on-ink: #ffffff;
+    --focus: #2563eb;
+    --fresh: #eaf1ff;
+    --shadow-popover: 0 8px 24px rgb(16 24 40 / 0.14), 0 1px 3px rgb(16 24 40 / 0.1);
+
+    /* chart chrome */
+    --grid: #eaecf0;
+    --axis: #98a2b3;
+    --tooltip-bg: #ffffff;
+
+    /* categorical series, fixed order, validated with the dataviz script */
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    /* neutral slot for "others" (never a category of its own) */
+    --series-4: #667085;
+    /* entity colors never change: events = series 1, polling = series 2 */
+    --entity-events: var(--series-1);
+    --entity-polling: var(--series-2);
+
+    /* semantic state: text and icon colors with AA contrast on --surface, plus tints */
+    --level-ok: #006300;
+    --level-attention: #8a5300;
+    --level-critical: #b3261e;
+    --level-unknown: #475467;
+    --tint-ok: #e6f3e6;
+    --tint-attention: #fcefd2;
+    --tint-critical: #fbe6e4;
+    --tint-unknown: #f2f4f7;
+    --icon-mark: #ffffff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      color-scheme: dark;
+      --bg: #0b0d10;
+      --surface: #12151a;
+      --raised: #181c22;
+      --hover: #1d222a;
+      --border: #252a31;
+      --border-strong: #343b45;
+      --ink: #e6e8eb;
+      --muted: #9aa3ae;
+      --subtle: #7d8794;
+      --on-ink: #0b0d10;
+      --focus: #7aa8ff;
+      --fresh: #1b2a44;
+      --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+      --grid: #20252c;
+      --axis: #5b6470;
+      --tooltip-bg: #181c22;
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #7d8794;
+      --level-ok: #2fc12f;
+      --level-attention: #fab219;
+      --level-critical: #ff8a80;
+      --level-unknown: #9aa3ae;
+      --tint-ok: #14301a;
+      --tint-attention: #3a2e0c;
+      --tint-critical: #3d1c1a;
+      --tint-unknown: #181c22;
+      --icon-mark: #0d0d0d;
+    }
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #0b0d10;
+    --surface: #12151a;
+    --raised: #181c22;
+    --hover: #1d222a;
+    --border: #252a31;
+    --border-strong: #343b45;
+    --ink: #e6e8eb;
+    --muted: #9aa3ae;
+    --subtle: #7d8794;
+    --on-ink: #0b0d10;
+    --focus: #7aa8ff;
+    --fresh: #1b2a44;
+    --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+    --grid: #20252c;
+    --axis: #5b6470;
+    --tooltip-bg: #181c22;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #7d8794;
+    --level-ok: #2fc12f;
+    --level-attention: #fab219;
+    --level-critical: #ff8a80;
+    --level-unknown: #9aa3ae;
+    --tint-ok: #14301a;
+    --tint-attention: #3a2e0c;
+    --tint-critical: #3d1c1a;
+    --tint-unknown: #181c22;
+    --icon-mark: #0d0d0d;
+  }
+
+  :root {
+    /* typography: Inter for the interface, IBM Plex Mono for numbers, endpoints and ids */
+    --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    --text-label: 0.6875rem; /* 11 px: labels and ticks */
+    --text-meta: 0.75rem; /* 12 px */
+    --text-body: 0.8125rem; /* 13 px: body and tables */
+    --text-title: 0.875rem; /* 14 px: card title */
+    --text-page: 1rem; /* 16 px: page title */
+    --text-kpi: 1.5rem; /* 24 px */
+    --text-kpi-lg: 2rem; /* 32 px */
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+
+    /* space on a 4 px grid */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --gutter: 1rem;
+    --gap: 0.75rem;
+
+    /* shape */
+    --radius-card: 10px;
+    --radius-icon: 8px;
+    --radius-control: 6px;
+    --radius-pill: 999px;
+
+    /* fixed sizes */
+    --header-h: 48px;
+    --footer-h: 28px;
+    --page-head-h: 44px;
+    --row-h: 32px;
+    --control-h: 32px;
+    --kpi-h-compact: 64px;
+    --kpi-h: 88px;
+    --kpi-h-hero: 112px;
+    /* one screen: the viewport minus the shell chrome and the page margins */
+    --fold-h: calc(100dvh - var(--header-h) - var(--footer-h) - 2 * var(--gutter));
+  }
+
+  /* categorical color slot of a series (legend, tooltip, sparkline) and fixed entity colors */
+  [data-slot='1'] {
+    --c: var(--series-1);
+  }
+  [data-slot='2'] {
+    --c: var(--series-2);
+  }
+  [data-slot='3'] {
+    --c: var(--series-3);
+  }
+  [data-slot='4'] {
+    --c: var(--series-4);
+  }
+  [data-entity='events'] {
+    --c: var(--entity-events);
+  }
+  [data-entity='polling'] {
+    --c: var(--entity-polling);
+  }
+}

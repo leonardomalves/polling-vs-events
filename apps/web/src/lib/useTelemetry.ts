@@ -15,6 +15,7 @@ import {
   createHistory,
   derivePoint,
   pickReference,
+  QUANTILE_WINDOW_MS,
   type Snapshot,
   type TelemetryPoint,
 } from '../domain/telemetry';
@@ -129,7 +130,11 @@ export function useTelemetry(options: TelemetryOptions): TelemetryFeed {
         history.push(derivePoint(prev, snap, ref));
         prev = snap;
         recent.push(snap);
-        while (recent.length > 0 && (recent[0] as Snapshot).t < snap.t - 30_000) recent.shift();
+        while (
+          recent.length > 0 &&
+          (recent[0] as Snapshot).t < snap.t - QUANTILE_WINDOW_MS - 10_000
+        )
+          recent.shift();
         failures = 0;
         gotData = true;
         setPoints(history.toArray());

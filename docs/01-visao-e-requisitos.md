@@ -110,6 +110,8 @@ IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais fora
 | RF-010 | A API deve expor `GET /healthz`, `GET /readyz` e `GET /metrics` (formato de exposição Prometheus). | Must | Novo |
 | RF-011 | O cliente deve ignorar eventos repetidos ou antigos, comparando `version` por ticket, de modo que a lista nunca duplique. | Must | Novo (do dossiê: US-002-CA-03) |
 | RF-012 | O front deve oferecer a rota `/telemetry` com placares e gráficos dos sinais de ouro (tráfego, latência, erros, saturação), a partir de `GET /metrics`, com os limiares de `infra/prometheus/alerts.yml` e alternativa acessível em tabela. | Should | Novo (pedido de 30/11/2026) |
+| RF-013 | O front deve apresentar polling e eventos lado a lado em `/comparacao`, com KPIs hierarquizados, tabela compacta com rolagem interna e referência do benchmark, e as quatro rotas devem caber na primeira dobra em 1440x900 e 1920x1080. | Must | Novo (pedido de 30/11/2026) |
+| RF-014 | A API deve rotular `db_queries_total` e `http_requests_total` com `kind` (`snapshot`, `poll`, `resync`, `write`, `other`), de baixa cardinalidade, para medir o custo por tipo de requisição no servidor. | Should | Novo |
 
 ## 8. Requisitos não funcionais
 
@@ -325,6 +327,64 @@ Funcionalidade: Dashboard de telemetria (/telemetry)
     Então o painel mostra a latência de entrega p50 e p95 e os eventos/s recebidos, medidos no navegador
 ```
 
+### US-007 Entender a tese do projeto em poucos segundos
+
+Como recrutador ou avaliador técnico, quero abrir o painel e ver polling e eventos lado a lado, com poucos indicadores bem hierarquizados e tudo na primeira tela, para entender a diferença e a qualidade da engenharia em cerca de dez segundos.
+
+```gherkin
+# language: pt
+Funcionalidade: Painel de alta densidade, sem rolagem (/comparacao, /polling, /events, /telemetry)
+
+  Cenário: US-007-CA-01 Primeira dobra (feliz)
+    Dado viewports de 1440x900 e 1920x1080, nos temas claro e escuro, com 100 tickets carregados
+    Quando abro /comparacao, /polling, /events ou cada aba de /telemetry
+    Então a página não rola (scrollHeight <= innerHeight e scrollWidth <= innerWidth)
+    E o conteúdo principal usa a largura total menos as margens
+
+  Cenário: US-007-CA-02 Comparação lado a lado (feliz)
+    Dado /comparacao aberta
+    Quando crio um ticket pelo botão "Criar ticket nos dois"
+    Então a linha acende no painel de eventos em menos de 1 s
+    E aparece no painel de polling em até um intervalo de polling mais 1 s
+    E o contador de requisições do polling sobe sozinho enquanto o de eventos não
+
+  Cenário: US-007-CA-03 Referência do benchmark (limite)
+    Dado /comparacao aberta
+    Então um cartão "Referência do benchmark" mostra os números de results/example-report.json
+    E informa data, parâmetros e hardware
+    E nunca mistura esses valores com os medidos ao vivo
+
+  Cenário: US-007-CA-04 KPI sem ruído (feliz)
+    Dado qualquer KPI em estado ok
+    Então não exibe chip de estado
+    E KPIs em atenção ou crítico exibem ícone e texto, não só cor
+    E a altura do KPI é a mesma com e sem dados
+
+  Cenário: US-007-CA-05 Fluxo da telemetria (feliz)
+    Dado /telemetry aberta
+    Então a ordem de leitura é veredito, indicadores, fluxo do evento e gráficos
+    E os indicadores secundários ficam em abas que cabem na primeira dobra
+
+  Cenário: US-007-CA-06 Telas pequenas e zoom (limite)
+    Dado viewport menor que 1280x760 ou zoom de 200%
+    Então a página volta a rolar normalmente e nenhum conteúdo é cortado
+
+  Cenário: US-007-CA-07 Acessibilidade e segurança (permissão)
+    Dado qualquer rota
+    Então o axe não reporta violações sérias ou críticas
+    E a navegação completa é possível só por teclado
+    E nenhuma violação de CSP ocorre e nenhuma fonte ou script vem de outra origem
+
+  Cenário: US-007-CA-08 Orçamento de entrega (limite)
+    Dado o build de produção
+    Então o JavaScript inicial tem no máximo 130 kB gzip e o CSS no máximo 8 kB gzip
+    E a imagem final não contém arquivos .map
+
+  Cenário: US-007-CA-09 Queries por modo medidas no servidor (feliz)
+    Dado db_queries_total e http_requests_total com o rótulo kind (snapshot, poll, resync, write)
+    Então o painel mostra queries por tipo sem inferência
+```
+
 ### Criação e alteração de tickets (suporte às histórias acima)
 
 ```gherkin
@@ -390,6 +450,8 @@ Legenda de componentes (definidos em `docs/02-arquitetura.md`): `web` (apps/web)
 | RF-008 | US-001-CA-02, CA-03 | UT-062, UT-063, LT-002, LT-003 | `bench.orchestrator` |
 | RF-009 | US-005-CA-01, CA-02 | IT-009, IT-010, ST-006 | `api.gateway` |
 | RF-012 | US-006-CA-01 a CA-09 | UT-070 a UT-079, E2E-006 | `web.telemetry` |
+| RF-013 | US-007-CA-01 a CA-08 | UT-080 a UT-089, E2E-007 | `web.shell`, `web.compare` |
+| RF-014 | US-007-CA-09 | UT-090, IT-015 | `api.metrics` |
 | RF-010 | (suporte a US-003) | IT-011, OT-002 | `api.rest`, `api.metrics` |
 | RF-011 | US-002-CA-03 | UT-050, UT-051, PT-001, E2E-003 | `web` |
 | RNF-001 | US-001-CA-01 | LT-004, LT-006 | `bench.*`, `api.db` |

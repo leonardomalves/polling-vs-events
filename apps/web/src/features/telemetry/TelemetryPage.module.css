@@ -1,0 +1,82 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        TelemetryPage.module.css
+ * @description Telemetry layout: header, 32 px attention band, KPI strip, flow strip and a main area (2x2 charts plus details); one screen from 1280x760, normal flow below (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .page {
+    display: grid;
+    gap: var(--gap);
+    align-content: start;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-3);
+  }
+  .freshness {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-meta);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .freshness[data-healthy='false'] {
+    color: var(--ink);
+    font-weight: var(--weight-semibold);
+  }
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .charts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .charts > * {
+    min-height: 15rem;
+  }
+  .details {
+    min-width: 0;
+    min-height: 28rem;
+  }
+  @media (min-width: 1100px) {
+    .charts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* wide and tall enough: one screen, the panes scroll inside */
+  @media (min-width: 1280px) and (min-height: 760px) {
+    .page {
+      height: var(--fold-h);
+      grid-template-rows: auto 32px auto auto minmax(0, 1fr);
+      overflow: hidden;
+    }
+    .main {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .charts {
+      grid-column: 1 / span 8;
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+    .charts > * {
+      min-height: 0;
+    }
+    .details {
+      grid-column: 9 / span 4;
+      min-height: 0;
+    }
+  }
+}

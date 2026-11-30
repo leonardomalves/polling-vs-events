@@ -56,10 +56,13 @@ export function registerStreamRoutes(app: FastifyInstance, deps: StreamRoutesDep
       selected.kind === 'ok' ? selected.value : undefined,
       inherited,
     );
-    metrics.httpRequests.inc({ method: 'GET', route: '/stream', status: '200' });
+    metrics.httpRequests.inc({ method: 'GET', route: '/stream', status: '200', kind: 'other' });
     reply.raw.once('close', () => {
       const seconds = Number(process.hrtime.bigint() - startedAt) / 1e9;
-      metrics.httpDuration.observe({ method: 'GET', route: '/stream', status: '200' }, seconds);
+      metrics.httpDuration.observe(
+        { method: 'GET', route: '/stream', status: '200', kind: 'other' },
+        seconds,
+      );
     });
   });
 }

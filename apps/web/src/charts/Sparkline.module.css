@@ -1,0 +1,38 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        Sparkline.module.css
+ * @description Sparkline styles (charts layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer charts {
+  .spark {
+    display: block;
+    width: 100%;
+    height: 100%;
+    color: var(--muted);
+  }
+  .line {
+    stroke: var(--c, var(--series-1));
+    stroke-width: 1.75;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .placeholder {
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-dasharray: 3 3;
+    opacity: 0.5;
+    vector-effect: non-scaling-stroke;
+  }
+  @media (forced-colors: active) {
+    .line {
+      stroke: CanvasText;
+    }
+  }
+}

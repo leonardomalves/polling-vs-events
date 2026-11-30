@@ -25,7 +25,7 @@ export interface TestApp {
   get(path: string, init?: RequestInit): Promise<Response>;
   post(path: string, body: unknown, init?: RequestInit): Promise<Response>;
   patch(path: string, body: unknown, init?: RequestInit): Promise<Response>;
-  /** Parsed value of one series from /metrics (0 when absent). */
+  /** Value from /metrics: the sum of every series matching the given labels (0 when absent). */
   metric(name: string, labels?: Record<string, string>): Promise<number>;
 }
 
@@ -99,6 +99,8 @@ export function readMetric(
   name: string,
   labels: Record<string, string> = {},
 ): number {
+  let total = 0;
+  let seen = false;
   for (const line of text.split('\n')) {
     if (line.startsWith('#') || !line.startsWith(name)) continue;
     const m = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{([^}]*)\})?\s+(\S+)$/);
@@ -108,9 +110,12 @@ export function readMetric(
       const kv = part.match(/^(\w+)="(.*)"$/);
       if (kv?.[1] !== undefined) found[kv[1]] = kv[2] ?? '';
     }
-    if (Object.entries(labels).every(([k, v]) => found[k] === v)) return Number(m[4]);
+    if (Object.entries(labels).every(([k, v]) => found[k] === v)) {
+      total += Number(m[4]); // series that differ only in unspecified labels (e.g. kind) are summed
+      seen = true;
+    }
   }
-  return 0;
+  return seen ? total : 0;
 }
 
 /** Redis client for the test itself (publishing raw messages, CLIENT KILL, subscribing). */

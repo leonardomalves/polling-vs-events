@@ -20,6 +20,8 @@ export interface PollingOptions {
   api: Api;
   intervalMs: number;
   snapshotLimit: number;
+  /** False keeps the hook idle (a page that owns both hooks uses only one). */
+  enabled?: boolean;
   random?: () => number;
   now?: () => number;
 }
@@ -35,7 +37,7 @@ function describe(err: unknown): string {
 }
 
 export function useTicketsPolling(options: PollingOptions): TicketsFeed {
-  const { api, intervalMs, snapshotLimit } = options;
+  const { api, intervalMs, snapshotLimit, enabled = true } = options;
   // injected helpers may change identity on every render; they must not restart the effect
   const helpers = useRef({ random: options.random, now: options.now });
   helpers.current = { random: options.random, now: options.now };
@@ -44,6 +46,7 @@ export function useTicketsPolling(options: PollingOptions): TicketsFeed {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const rand = (): number => (helpers.current.random ?? Math.random)();
     const clock = (): number => (helpers.current.now ?? Date.now)();
     let disposed = false;
@@ -101,7 +104,7 @@ export function useTicketsPolling(options: PollingOptions): TicketsFeed {
       disposed = true;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [api, intervalMs, snapshotLimit]);
+  }, [api, intervalMs, snapshotLimit, enabled]);
 
   const tickets = useMemo(() => sortedTickets(store), [store]);
   return { tickets, state, error };

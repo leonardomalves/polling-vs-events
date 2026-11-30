@@ -1,0 +1,101 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        FlowStrip.module.css
+ * @description Event flow strip: a 48 px band with four steps and arrows between them (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    height: 48px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .flow[data-stale='true'] {
+    opacity: 0.62;
+  }
+  .title {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .steps {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .step {
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--hover);
+    line-height: 1.25;
+  }
+  .arrow {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--subtle);
+  }
+  .label {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .reading {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .value {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: var(--text-title);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-semibold);
+  }
+  .unit,
+  .note,
+  .stale {
+    color: var(--muted);
+    font-size: var(--text-meta);
+  }
+  @media (max-width: 1279px), (max-height: 759px) {
+    .flow {
+      flex-wrap: wrap;
+      height: auto;
+      padding-block: var(--space-2);
+    }
+    .steps {
+      flex-wrap: wrap;
+    }
+    .step {
+      flex-basis: 10rem;
+    }
+    .arrow {
+      display: none;
+    }
+  }
+}

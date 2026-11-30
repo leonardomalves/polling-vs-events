@@ -18,7 +18,10 @@
       name="description"
       content="The same real-time ticket dashboard built twice: DB polling vs Redis Pub/Sub and SSE."
     />
+    <meta name="color-scheme" content="light dark" />
     <title>polling-vs-events</title>
+    <!-- external and blocking on purpose: sets data-theme before the first paint (inline scripts are blocked by the CSP) -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,26 @@
+/*
+ * @author      Leonardo Lima (KREV)
+ * @email       leonardomalvesg@gmail.com
+ * @github      https://github.com/leonardomalves
+ *
+ * @project     polling-vs-events
+ * @file        ConnectionStatus.module.css
+ * @description Connection status styles (components layer).
+ *
+ * Copyright (c) 2026 Leonardo Lima
+ */
+@layer components {
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: var(--text-body);
+    white-space: nowrap;
+  }
+  .error {
+    color: var(--level-critical);
+    font-family: var(--font-mono);
+    font-size: var(--text-meta);
+  }
+}

@@ -45,14 +45,19 @@ describe('formatValue', () => {
   });
 
   it('uses pt-BR separators and unit suffixes', () => {
-    expect(formatValue('reqps', 3.9712)).toMatchObject({ value: '3,97', unit: 'req/s' });
+    // rates carry one decimal, whatever their size
+    expect(formatValue('reqps', 3.9712)).toMatchObject({ value: '4,0', unit: 'req/s' });
     expect(formatValue('reqps', 45.67).value).toBe('45,7');
-    expect(formatValue('reqps', 1234.4).value).toBe('1.234');
-    expect(formatValue('reqps', 0).text).toBe('0 req/s');
+    expect(formatValue('reqps', 1234.44).value).toBe('1.234,4');
+    expect(formatValue('reqps', 0).text).toBe('0,0 req/s');
     expect(formatValue('qps', 2).unit).toBe('consultas/s');
     expect(formatValue('evps', 2).unit).toBe('eventos/s');
     expect(formatValue('percent', 0.91)).toMatchObject({ value: '0,91', unit: '%' });
     expect(formatValue('percent', 12.34).value).toBe('12,3');
+    // one decimal, two below 1 %
+    expect(formatValue('percent', 0.1).value).toBe('0,10');
+    expect(formatValue('percent', 1).value).toBe('1,0');
+    expect(formatValue('percent', 0).text).toBe('0,00 %');
     expect(formatValue('count', 11111).text).toBe('11.111');
     expect(formatValue('cores', 0.5).text).toBe('0,5 núcleos');
   });
@@ -61,10 +66,13 @@ describe('formatValue', () => {
 describe('formatSeconds', () => {
   it('chooses ms below one second and s above', () => {
     expect(formatSeconds(0).text).toBe('0 ms');
-    expect(formatSeconds(0.00095).text).toBe('0,95 ms');
-    expect(formatSeconds(0.0475).text).toBe('47,5 ms');
+    // ms: one decimal below 10 ms, none from 10 ms on
+    expect(formatSeconds(0.00095).text).toBe('1,0 ms');
+    expect(formatSeconds(0.0095).text).toBe('9,5 ms');
+    expect(formatSeconds(0.0475).text).toBe('48 ms');
     expect(formatSeconds(0.25).text).toBe('250 ms');
     expect(formatSeconds(2.5).text).toBe('2,5 s');
+    expect(formatSeconds(1).text).toBe('1,0 s');
     expect(formatSeconds(12.34).text).toBe('12,3 s');
   });
 });
