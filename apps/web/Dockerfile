@@ -8,7 +8,7 @@
 #
 # Copyright (c) 2026 Leonardo Lima
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 # pnpm is pinned to the version of the root package.json "packageManager" field
 RUN npm install --global pnpm@12.23.0
 WORKDIR /repo
