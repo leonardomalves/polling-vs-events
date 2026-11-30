@@ -8,7 +8,7 @@
 #
 # Copyright (c) 2026 Leonardo Lima
 # Build context is the repository root: docker build -f apps/api/Dockerfile .
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 RUN corepack enable
 WORKDIR /repo
 COPY . .
@@ -16,7 +16,7 @@ RUN pnpm install --frozen-lockfile --filter @pve/api... \
  && pnpm --filter @pve/api run build \
  && pnpm --filter @pve/api deploy --prod /out
 
-FROM node:22-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out/ ./
