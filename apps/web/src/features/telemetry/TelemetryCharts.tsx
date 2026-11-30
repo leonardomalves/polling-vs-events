@@ -68,7 +68,8 @@ export function DatabaseLoadChart({
     <TimeSeriesCard
       id="db"
       title="Carga no banco"
-      description="Queries por segundo no Postgres, por tipo de requisição (rótulo kind da API)."
+      description="Queries/s no Postgres, por tipo (kind)"
+      help="Queries por segundo no Postgres, por tipo de requisição (rótulo kind que a API põe em cada query)."
       series={[
         line(view, 'snapshot', 'Snapshot', 'dbSnapshot', 3),
         line(view, 'poll', 'Polling', 'dbPoll', 2),
@@ -97,7 +98,8 @@ export function ApiRequestsChart({
     <TimeSeriesCard
       id="http"
       title="Requisições na API"
-      description="Requisições por segundo por tipo, sem /metrics, /healthz, /readyz e /stream."
+      description="Requisições/s por tipo, sem sondas"
+      help="Requisições por segundo por tipo, sem /metrics, /healthz, /readyz e /stream."
       series={[
         line(view, 'snapshot', 'Snapshot', 'httpSnapshot', 3),
         line(view, 'poll', 'Polling', 'httpPoll', 2),
@@ -126,7 +128,8 @@ export function LatencyChart({
     <TimeSeriesCard
       id="latency"
       title="Latência p95 × SLO"
-      description="Janela de 1 min. As linhas tracejadas são os limites de 50 ms e de 200 ms."
+      description="p95 em 1 min; tracejado = 50 e 200 ms"
+      help="Janela de 1 min. As linhas tracejadas são os limites de 50 ms (atenção) e de 200 ms (crítico)."
       series={[
         line(view, 'http', 'HTTP', 'httpP95', 3),
         line(view, 'lag', 'Lag no servidor', 'sseLagP95', 1),
@@ -159,7 +162,8 @@ export function CostChart({
     <TimeSeriesCard
       id="cpu"
       title="Para onde vai o custo"
-      description="CPU da API, em % de um núcleo. No modo eventos o custo sai do banco e vem para cá."
+      description="CPU da API, em % de um núcleo"
+      help="CPU da API, em % de um núcleo. No modo eventos o custo sai do banco e vem para cá."
       series={[line(view, 'cpu', 'CPU da API', 'cpuPct', 2, true)]}
       unit="percent"
       fill
@@ -183,7 +187,8 @@ export function LatencyDistribution({
     <ChartCard
       id="latency-dist"
       title="Distribuição da latência HTTP"
-      description={`Requisições por faixa de duração na janela de ${rangeLabel}.`}
+      description={`Requisições por faixa, em ${rangeLabel}`}
+      help={`Requisições por faixa de duração na janela de ${rangeLabel}.`}
       fill
       compact
       table={{
@@ -216,7 +221,8 @@ export function ErrorsChart({
     <TimeSeriesCard
       id="http-errors"
       title="Erros: respostas 5xx"
-      description="Percentual de respostas 5xx; as linhas tracejadas são os limites."
+      description="% de respostas 5xx; tracejado = limites"
+      help="Percentual de respostas 5xx; as linhas tracejadas são os limites de atenção e crítico."
       series={[line(view, 'err', '% de 5xx', 'httpErrorPct', 1)]}
       unit="percent"
       thresholds={[
@@ -241,7 +247,8 @@ export function SaturationChart({
     <TimeSeriesCard
       id="saturation"
       title="Saturação: capacidade em uso"
-      description="Buffer de replay e conexões SSE, em % do configurado."
+      description="Buffer e conexões SSE, em % do limite"
+      help="Buffer de replay e conexões SSE, em % do configurado."
       series={[
         line(view, 'replay', 'Buffer de replay', 'replayFillPct', 1),
         line(view, 'conn', 'Conexões SSE', 'sseClientsPct', 2),
@@ -268,7 +275,8 @@ export function EventsChart({
     <TimeSeriesCard
       id="events"
       title="Eventos por segundo"
-      description="Publicados no Redis, recebidos pela assinatura e frames enviados aos clientes."
+      description="Publicados, recebidos e frames enviados"
+      help="Publicados no Redis, recebidos pela assinatura e frames escritos nos clientes SSE."
       series={[
         line(view, 'pub', 'Publicados', 'eventsPublished', 1),
         line(view, 'rec', 'Recebidos', 'eventsReceived', 2),

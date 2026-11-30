@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "playwright test tests/events.spec.ts tests/reconnect.spec.ts tests/polling.spec.ts tests/telemetry.spec.ts tests/compare.spec.ts tests/demoLoad.spec.ts tests/a11y.spec.ts tests/layout.spec.ts",
+    "test": "playwright test tests/events.spec.ts tests/reconnect.spec.ts tests/polling.spec.ts tests/telemetry.spec.ts tests/compare.spec.ts tests/demoLoad.spec.ts tests/textFit.spec.ts tests/a11y.spec.ts tests/layout.spec.ts",
     "test:layout": "playwright test tests/layout.spec.ts",
-    "test:ops": "playwright test tests/ops.spec.ts"
+    "test:ops": "playwright test tests/ops.spec.ts",
+    "screenshots": "playwright test tests/screenshots.spec.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

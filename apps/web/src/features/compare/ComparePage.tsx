@@ -13,7 +13,8 @@ import { useMemo } from 'react';
 import { createApi } from '../../lib/api';
 import { useReportApiStatus } from '../../lib/apiStatus';
 import { config as defaultConfig } from '../../lib/config';
-import { PageHeader } from '../../ui';
+import { Info } from 'lucide-react';
+import { Icon, PageHeader } from '../../ui';
 import { NewTicketButton } from '../tickets/NewTicketButton';
 import { ticketsApiStatus, worstApiStatus } from '../tickets/ticketsView';
 import { useTicketsFeed, type TicketsFeedOptions } from '../tickets/useTicketsFeed';
@@ -56,7 +57,7 @@ export function ComparePage({ options }: ComparePageProps) {
     <div className={styles['page']} data-testid="page-compare">
       <PageHeader
         title="Polling × Eventos"
-        description="Mesmo painel, dois transportes. Demonstração ao vivo; a medição oficial é o make bench."
+        description="Mesmo painel, dois transportes"
         actions={
           <>
             <DemoLoadControl />
@@ -64,6 +65,10 @@ export function ComparePage({ options }: ComparePageProps) {
           </>
         }
       />
+      <p className={styles['notice']} data-testid="compare-notice">
+        <Icon icon={Info} size={14} />
+        <span>Demonstração ao vivo; a medição oficial é o make bench.</span>
+      </p>
       <div className={styles['panels']}>
         <ComparePanel page={polling} />
         <ComparePanel page={events} />

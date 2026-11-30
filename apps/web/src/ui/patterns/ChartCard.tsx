@@ -40,7 +40,10 @@ export const MAX_TABLE_ROWS = 60;
 export interface ChartCardProps {
   id: string;
   title: string;
+  /** One short line that fits the header whole (no CSS cut). */
   description: string;
+  /** The long explanation: native tooltip of the description and read by assistive technology. */
+  help?: string;
   legend?: readonly LegendItem[];
   table: TableData;
   /** True when a parent gives the card a definite height and the plot should fill it. */
@@ -56,6 +59,7 @@ export function ChartCard({
   id,
   title,
   description,
+  help,
   legend,
   table,
   fill = false,
@@ -136,6 +140,7 @@ export function ChartCard({
     <section
       className={styles['card']}
       aria-labelledby={titleId}
+      {...(help === undefined ? {} : { 'aria-describedby': `${uid}-help` })}
       data-testid={`chart-${id}`}
       data-fill={fill ? 'true' : undefined}
       data-compact={compact ? 'true' : undefined}
@@ -146,7 +151,14 @@ export function ChartCard({
           <h3 id={titleId} className={styles['title']}>
             {title}
           </h3>
-          <p className={styles['description']}>{description}</p>
+          <p className={styles['description']} {...(help === undefined ? {} : { title: help })}>
+            {description}
+          </p>
+          {help === undefined ? null : (
+            <span id={`${uid}-help`} className="sr-only">
+              {help}
+            </span>
+          )}
         </div>
         {compact && legendInline ? legendEl : null}
         <Button

@@ -106,7 +106,15 @@ export function DataTable<Row>({
                 {...(rowTestId === undefined ? {} : { 'data-testid': rowTestId })}
               >
                 {columns.map((col) => {
+                  const content = col.cell(row);
+                  // a cell that may be cut with an ellipsis always carries its full text
+                  const full =
+                    col.truncate === true &&
+                    (typeof content === 'string' || typeof content === 'number')
+                      ? String(content)
+                      : undefined;
                   const common = {
+                    title: full,
                     className: cx(styles['td'], col.rowHeader === true && styles['rowHeader']),
                     'data-align': col.align === 'end' ? 'end' : undefined,
                     'data-mono': col.mono === true ? 'true' : undefined,
@@ -114,11 +122,11 @@ export function DataTable<Row>({
                   };
                   return col.rowHeader === true ? (
                     <th key={col.key} scope="row" {...common}>
-                      {col.cell(row)}
+                      {content}
                     </th>
                   ) : (
                     <td key={col.key} {...common}>
-                      {col.cell(row)}
+                      {content}
                     </td>
                   );
                 })}

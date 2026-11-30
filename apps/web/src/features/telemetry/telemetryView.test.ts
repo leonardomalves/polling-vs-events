@@ -98,7 +98,7 @@ describe('rate KPIs: the window is written in the unit', () => {
     const view = buildKpiView('http-rps', { points, view: points });
     expect(view.value).toBe('5,0');
     expect(view.unit).toBe('req/s · 10 s');
-    expect(view.context).toBe('sem sondas e /stream');
+    expect(view.context).toBe('sem sondas');
   });
 
   it('cpu is a percentage of one core, labelled as displaced cost', () => {
@@ -114,9 +114,10 @@ describe('lag and errors: quantiles and ratios over 1 minute', () => {
     const points = [point({ sseLagP95: 0.012, lagSamples: 500 })];
     const view = buildKpiView('sse-lag-p95', { points, view: points });
     expect(view.value).toBe('12');
-    expect(view.unit).toBe('ms · p95 · 1 min');
+    expect(view.unit).toBe('ms · p95');
     expect(view.level).toBe('ok');
-    expect(view.context).toContain('500 amostras');
+    expect(view.context).toBe('1 min · SLO < 50 ms');
+    expect(view.help).toContain('500 amostras na janela de 1 min');
     expect(view.help).toContain('50 ms');
     expect(view.help).toContain('200 ms');
   });
@@ -153,6 +154,7 @@ describe('lag and errors: quantiles and ratios over 1 minute', () => {
     };
     expect(view(0.05).value).toBe('0,05');
     expect(view(0.05).unit).toBe('% · 1 min');
+    expect(view(0.05).context).toBe('SLO < 0,1 %');
     expect(view(0.05).level).toBe('ok');
     expect(view(0.5).level).toBe('attention');
     expect(view(2.5).value).toBe('2,5');
@@ -193,8 +195,9 @@ describe('connections and fan-out', () => {
     const ok = [point({ eventsFanout: 3.04, eventsGap: 0 })];
     const view = buildKpiView('fanout', { points: ok, view: ok });
     expect(view.value).toBe('3,0');
-    expect(view.unit).toBe('frames/evento · 1 min');
-    expect(view.context).toBe('publicados = recebidos');
+    expect(view.unit).toBe('frames/evento');
+    expect(view.label).toBe('Fan-out · 1 min');
+    expect(view.context).toBe('publicado = recebido');
     expect(view.level).toBe('ok');
 
     const lost = [point({ eventsFanout: 1, eventsGap: 5 })];
@@ -205,7 +208,7 @@ describe('connections and fan-out', () => {
     const other = [point({ eventsFanout: 1, eventsGap: -3 })];
     const extra = buildKpiView('fanout', { points: other, view: other });
     expect(extra.level).toBe('ok');
-    expect(extra.context).toBe('recebidos acima dos publicados');
+    expect(extra.context).toBe('recebidos a mais');
   });
 
   it('has no fan-out without received events', () => {

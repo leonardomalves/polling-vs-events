@@ -15,6 +15,15 @@
     gap: var(--gap);
     align-content: start;
   }
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: calc(-1 * var(--space-1));
+    color: var(--muted);
+    font-size: var(--text-meta);
+    line-height: 16px;
+  }
   .panels {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -52,7 +61,7 @@
   @media (min-width: 1280px) and (min-height: 760px) {
     .page {
       height: var(--fold-h);
-      grid-template-rows: auto minmax(0, 1fr) 232px;
+      grid-template-rows: auto auto minmax(0, 1fr) 232px;
       overflow: hidden;
     }
     .chart {

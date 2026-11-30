@@ -124,7 +124,7 @@ export const KPI_SPECS: Record<KpiId, KpiSpec> = {
   },
   fanout: {
     id: 'fanout',
-    label: 'Fan-out',
+    label: 'Fan-out · 1 min',
     indicator: 'eventsFanout',
     unit: 'count',
     slot: 1,
@@ -269,9 +269,9 @@ export function buildKpiView(id: KpiId, input: KpiInput, levels?: Record<StatId,
       const rps = meanRecent(points, 'httpRps', RATE_WINDOW_MS);
       formatted = withUnit(formatValue('reqps', rps), 'req/s');
       unit = `req/s · ${TEN_SECONDS}`;
-      context = 'sem sondas e /stream';
+      context = 'sem sondas';
       help =
-        'Requisições HTTP atendidas pela API, em média nos últimos 10 s. Exclui /metrics, /healthz, /readyz e /stream. Sem limiar.';
+        'Requisições HTTP atendidas pela API, em média nos últimos 10 s, sem sondas: exclui /metrics, /healthz, /readyz e /stream. Sem limiar.';
       break;
     }
     case 'sse-lag-p95': {
@@ -283,9 +283,10 @@ export function buildKpiView(id: KpiId, input: KpiInput, levels?: Record<StatId,
       } else {
         formatted = formatValue('seconds', v?.sseLagP95 ?? null);
       }
-      unit = `${formatted.unit === '' ? 'ms' : formatted.unit} · p95 · ${MINUTE}`;
-      context = samples === null ? undefined : `${fmtCount(samples)} amostras · SLO < 50 ms`;
+      unit = `${formatted.unit === '' ? 'ms' : formatted.unit} · p95`;
+      context = `${MINUTE} · SLO < 50 ms`;
       help = join(
+        samples === null ? undefined : `${fmtCount(samples)} amostras na janela de ${MINUTE}.`,
         'Tempo entre o PUBLISH no Redis e o frame escrito no socket do cliente (histograma sse_event_lag_seconds), medido no servidor. Não inclui rede nem navegador: a entrega medida no cliente fica nas telas Polling e Eventos.',
         `Quantil de ao menos ${MIN_QUANTILE_SAMPLES} amostras na janela de ${MINUTE}; abaixo disso aparece "amostra insuficiente".`,
         limitText(id),
@@ -297,8 +298,9 @@ export function buildKpiView(id: KpiId, input: KpiInput, levels?: Record<StatId,
       formatted = formatValue('percent', v?.httpErrorPct ?? null);
       if (formatted.value === NO_DATA) waiting = 'sem requisições';
       unit = `% · ${MINUTE}`;
-      context = samples === null ? undefined : `${fmtCount(samples)} respostas · SLO < 0,1 %`;
+      context = 'SLO < 0,1 %';
       help = join(
+        samples === null ? undefined : `${fmtCount(samples)} respostas na janela de ${MINUTE}.`,
         `Respostas com status 5xx sobre o total, na janela de ${MINUTE}, sem sondas e sem /stream.`,
         limitText(id),
       );
@@ -340,15 +342,15 @@ export function buildKpiView(id: KpiId, input: KpiInput, levels?: Record<StatId,
           unit: '',
           text: '',
         };
-      unit = `frames/evento · ${MINUTE}`;
+      unit = 'frames/evento';
       context =
         gap === null
           ? undefined
           : gap > THRESHOLDS.eventsGap.attentionAbove
             ? `faltam ${fmtCount(gap)} recebidos`
             : gap < 0
-              ? 'recebidos acima dos publicados'
-              : 'publicados = recebidos';
+              ? 'recebidos a mais'
+              : 'publicado = recebido';
       help = join(
         `Frames SSE enviados por evento recebido do Redis, na janela de ${MINUTE}: com N clientes conectados o esperado é N. Integridade: o que a API publica tem de ser o que ela recebe de volta; um recebido acima do publicado vem de outro publicador e não é perda.`,
         limitText(id),

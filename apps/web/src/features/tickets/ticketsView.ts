@@ -47,7 +47,7 @@ export const MODE_COPY: Record<Mode, ModeCopy> = {
   events: {
     title: 'Modo B · Eventos',
     short: 'B · EVENTOS',
-    endpoint: () => 'GET /stream (SSE) · o servidor envia cada mudança',
+    endpoint: () => 'GET /stream (SSE) · push do servidor',
     steps: [
       'O navegador carrega o snapshot uma vez e abre uma conexão SSE (GET /stream).',
       'Cada escrita é publicada no Redis e a API a repassa pelo stream, sem consultar o banco.',

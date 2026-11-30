@@ -28,6 +28,7 @@ export interface TimeSeriesCardProps extends Pick<
   id: string;
   title: string;
   description: string;
+  help?: string;
   times: readonly number[];
   series: readonly ChartSeries[];
   /** The parent gives the card a definite height and the plot fills it. */
@@ -64,6 +65,7 @@ export function TimeSeriesCard(props: TimeSeriesCardProps) {
     id,
     title,
     description,
+    help,
     times,
     series,
     unit,
@@ -82,6 +84,7 @@ export function TimeSeriesCard(props: TimeSeriesCardProps) {
       id={id}
       title={title}
       description={description}
+      {...(help === undefined ? {} : { help })}
       fill={fill}
       compact={compact}
       legendInline={legendInline}

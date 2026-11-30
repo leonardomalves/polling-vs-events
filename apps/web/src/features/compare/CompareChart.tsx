@@ -31,7 +31,8 @@ export function CompareChart({
     <TimeSeriesCard
       id="compare-requests"
       title="Requisições acumuladas"
-      description="Total de requisições HTTP de cada painel desde a abertura da página, no mesmo eixo."
+      description="Total de HTTP de cada painel"
+      help="Total de requisições HTTP de cada painel desde a abertura da página, no mesmo eixo."
       times={history.times}
       series={series}
       unit="count"
