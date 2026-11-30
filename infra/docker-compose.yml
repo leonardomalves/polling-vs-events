@@ -45,7 +45,7 @@ services:
 
   redis:
     <<: *restart
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: pve-redis
     command: ['redis-server', '--save', '', '--appendonly', 'no']
     ports:
