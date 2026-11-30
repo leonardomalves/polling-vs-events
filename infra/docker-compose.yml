@@ -146,7 +146,7 @@ services:
 
   redis-exporter:
     <<: *restart
-    image: oliver006/redis_exporter:v1.62.0
+    image: oliver006/redis_exporter:v1.99.0
     container_name: pve-redis-exporter
     environment:
       REDIS_ADDR: redis://redis:6379
