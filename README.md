@@ -95,17 +95,17 @@ The three paths differ in rigor. Pick by what you want to know.
 
 | Path | Command | Rigor | Use it for |
 | --- | --- | --- | --- |
-| 1. **Button** | "Gerar carga" on `/comparacao` or `/telemetry` | Demonstration | Watching the effect live. Rate 2/s, 5/s, 15/s or a custom value from 1 to 100 writes/s, up to 60 s, starts only when you ask. |
+| 1. **Button** | "Gerar carga" on `/comparacao` or `/telemetry` | Demonstration | Watching the effect live. Rate 2/s, 5/s, 15/s or a custom request from 1 to 2,500 writes/s (a request ceiling, not a promise: the browser measured about 1,050 to 1,100/s), up to 60 s and 100,000 writes, starts only when you ask. The screen shows "requested X/s, effective Y/s". |
 | 2. **k6 by command line** | `docker compose run --rm k6-compare` | Indicative, 1 repetition | The same test in both modes and a side-by-side table in about 1.5 minutes. |
 | 3. **`make bench`** | `make bench` | Reference | Alternating repetitions, validity rules, verdict, hardware in the report. |
 
 <p align="center">
   <img src="docs/img/carga-personalizada.png" alt="The load control with the Personalizado field open at 20 writes per second and its help tooltip" width="920">
   <br>
-  <sub>Path 1: the load control with the custom field open. The cap lives in the client, because the API has no rate limit.</sub>
+  <sub>Path 1: the load control with the custom field open. The cap lives in the client, because the API has no rate limit; the screen shows the requested and the effective rate.</sub>
 </p>
 
-**Path 2** needs only Docker. Parameters are environment variables with safe ranges (clients 1 to 2,000, writes 1 to 100/s, window 10 to 300 s); out-of-range values abort before any request.
+**Path 2** needs only Docker. Parameters are environment variables with safe ranges (clients 1 to 2,000, writes 1 to 2,500/s, window 10 to 300 s); out-of-range values, or a test whose estimated memory passes the budget, abort before any request. Measured on the author's machine, 2,500/s is not reached validly: the practical ceiling was about 2,450 writes/s, saturated by the API CPU (see Known limitations).
 
 ```bash
 docker compose run --rm -e CLIENTS=100 -e WRITES_PER_SECOND=10 -e DURATION_SECONDS=30 k6-compare
@@ -228,13 +228,13 @@ Counts from a local run on 30/11/2026 (the GitHub Actions workflows are written 
 | Layer | Result | Command |
 | --- | --- | --- |
 | API unit | 111 tests, 8 files; domain coverage 93.7% statements, 95.3% lines | `pnpm --filter @pve/api run test:unit` |
-| Web unit | 427 tests, 36 files; domain and view models 99.7% of lines | `pnpm --filter @pve/web run test:unit` |
+| Web unit | 436 tests, 36 files; domain and view models 99.7% of lines | `pnpm --filter @pve/web run test:unit` |
 | Bench unit | 97 tests, 7 files; statistics and report 100% of lines | `pnpm --filter @pve/bench run test:unit` |
 | API integration (real Postgres and Redis through Testcontainers) | 76 tests, 6 files | `pnpm --filter @pve/api run test:integration` |
 | Bench integration (harness, chaos scenarios against a simulated API) | 27 passed, 1 skipped, 4 files | `pnpm --filter @pve/bench run test:integration` |
 | API contract (OpenAPI) | 10 tests; Redocly lint valid | `pnpm exec redocly lint apps/api/openapi.yaml` and `pnpm --filter @pve/api run test:contract` |
-| k6 comparison logic | 10 tests | `node --test k6/test` |
-| End to end (Playwright, real stack) | 108 tests in 9 files, all passed (3.0 min); 2 more in `test:ops` (Grafana provisioning, Prometheus targets) | `pnpm --filter @pve/e2e run test` (stack running; `E2E_CHANNEL=chrome` to use an installed Chrome) |
+| k6 comparison logic | 14 tests | `node --test k6/test` |
+| End to end (Playwright, real stack) | 115 tests in 9 files, all passed in two consecutive runs; 2 more in `test:ops` (Grafana provisioning, Prometheus targets) | `pnpm --filter @pve/e2e run test` (stack running; `E2E_CHANNEL=chrome` to use an installed Chrome) |
 | Web bundle | initial JS 106.2 kB, CSS 5.4 kB gzip (budget 130 kB and 8 kB) | `pnpm --filter @pve/web build` |
 | Types and lint | `tsc --noEmit` in 4 packages; ESLint and Prettier | `pnpm -r run typecheck` and `pnpm run lint` |
 
@@ -281,7 +281,7 @@ Index with status and relations: [`docs/adr/README.md`](docs/adr/README.md).
 - **The API is the bottleneck of events mode** at 1,000 streams (about 90% of a core in the reference run).
 - **The benchmark shares a host with the system under test**, and numbers vary between machines. The report flags runs where the harness saturates; compare ratios.
 - **Event delivery is not measured by k6** (`n/d`); it comes from the screens and `make bench`.
-- **The built-in load has no server-side limit.** The cap (100 writes/s, one run, 8 requests in flight) is enforced by the browser, because the API has no rate limit. `/comparacao` runs both transports at once, so it doubles the load.
+- **The built-in load has no server-side limit.** The cap (a request of up to 2,500 writes/s, 100,000 writes and 60 s per run, one run at a time, 64 requests in flight) is enforced by the browser, because the API has no rate limit. It is a request ceiling: measured on 30/11/2026, the browser sends at most about 1,050 to 1,100 writes/s (a request of 2,500/s gave 1,073/s effective and 5,728 dropped writes in 4 s) and the API CPU reaches about one core; what the browser cannot send is dropped and counted, never queued. For higher rates use `k6-compare`, whose practical ceiling on this machine was about 2,450 writes/s (a request of 2,500/s was an invalid run). `/comparacao` runs both transports at once, so it doubles the load.
 - **On Docker Desktop (WSL2) cAdvisor does not expose container names**, so the Grafana "Container CPU" panel is empty on that platform; the CPU in the report comes from `docker stats` and the CPU on screen comes from `/metrics`.
 - **CI has not run on GitHub.** The workflows in `.github/workflows` (lint, typecheck, unit, integration, contract, build, E2E, bench-ci, security, CodeQL, release) are written and validated locally, but the hosting account has billing blocked, so they have never been executed there. There is no CI badge on purpose.
 - **The interface and the documentation beyond this README are in Portuguese.** WebSocket is discussed in ADR 0001 only; there is no WebSocket implementation.

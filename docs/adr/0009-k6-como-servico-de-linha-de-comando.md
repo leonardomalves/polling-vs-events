@@ -27,7 +27,8 @@ Restrições:
 5. **Rodadas alternadas, não simultâneas.** O `k6-compare` roda polling, espera 3 s e roda eventos, com os mesmos parâmetros, para que um modo não contamine o outro. É **uma repetição** de cada modo; o resultado é indicativo.
 6. **Resultados rotulados como indicativos** ("indicativo; a medição de referência é o make bench"), gravados em `results/k6/` (diretório não versionado) como `polling-<carimbo>.json`, `events-<carimbo>.json` e `compare-<carimbo>.json`. Cada registro traz a própria validade e o motivo quando inválido.
 7. **Contêiner endurecido:** usuário sem privilégios (`K6_UID`, `K6_GID`), sistema de arquivos somente leitura (exceto `/tmp` em `tmpfs` e `/results`), `cap_drop: [ALL]`, `no-new-privileges`, sem porta publicada, sem socket do Docker.
-8. **Lógica pura testada em Node** (`k6/lib/*`, `node --test k6/test`, 10 testes: K6-001 a K6-010); o runtime do k6 e o Docker são cobertos por rodadas reais de fumaça.
+8. **Lógica pura testada em Node** (`k6/lib/*`, `node --test k6/test`, 14 testes: K6-001 a K6-014); o runtime do k6 e o Docker são cobertos por rodadas reais, indicativas (K6-SMOKE e K6-CARGA em `04`).
+9. **Limites de segurança e de recursos, decididos em 30/11/2026 e medidos:** `WRITES_PER_SECOND` de 1 a 2.500 (o teto de pedido, decisão do dono; era 1 a 100), clientes até 2.000 e duração de 10 a 300 s; escrita em lote (`http.batch`) automática acima de 200/s, com a média igual ao pedido; estimativa de memória e de VUs que **recusa** o teste antes de qualquer requisição (`K6_MEM_BUDGET_MB`, padrão 1200; `K6_MAX_VUS`, padrão 3000); contêiner com `mem_limit` 1536m, `cpus` 3, `pids_limit` 1024 e `GOMEMLIMIT`; o registro traz a taxa pedida, a emitida e a **efetiva** (o que a API recebeu por segundo), e uma rodada com emitida ou efetiva abaixo de 99% do pedido é inválida. **O teto de pedido não é o que a máquina sustenta:** o teto prático válido medido foi de cerca de 2.450 escritas/s, saturado pela CPU da API; o pedido de 2.500/s deu rodada inválida (efetiva de 97,7%).
 9. **`loadlab` e a tela `/carga` são descartados** (ver alternativas).
 
 ```mermaid
@@ -69,13 +70,13 @@ flowchart TD
 - Dois caminhos de medição (`make bench` e `k6-compare`) podem dar números diferentes; a saída e a documentação dizem qual é a referência.
 - Sem a entrega no modo eventos, a tabela do k6 não compara latência de ponta a ponta entre os modos (só o polling a tem). A lacuna está declarada na própria tabela.
 - É **uma repetição**: a variabilidade entre execuções não é medida. O `make bench` é quem faz repetições alternadas e intervalos.
-- O k6 é, por natureza, uma fonte de negação de serviço contra uma API sem autenticação nem limite de taxa. Mitigação: faixas máximas validadas no script (por exemplo, `CLIENTS` até 2000, `WRITES_PER_SECOND` até 100, `DURATION_SECONDS` até 300), execução manual e local, e o aviso de que o laboratório não é para exposição fora do `127.0.0.1` (`05`, T-17).
+- O k6 é, por natureza, uma fonte de negação de serviço contra uma API sem autenticação nem limite de taxa. Mitigação: faixas máximas validadas no script (`CLIENTS` até 2000, `WRITES_PER_SECOND` até 2500, `DURATION_SECONDS` até 300), recusa por orçamento de memória e de VUs e limites do contêiner (memória, CPU e processos); a 2.500 escritas/s a CPU da API chegou a 113% de um núcleo, execução manual e local, e o aviso de que o laboratório não é para exposição fora do `127.0.0.1` (`05`, T-17).
 - As variáveis `CLIENTS`, `WRITES_PER_SECOND` e afins têm o mesmo nome das do benchmark: definir uma no `.env` afeta os dois (documentado em `03`, seção 8.5).
 - Não há job de CI para o `k6` nem para o Compose da raiz (D-13, D-14 em `08`).
 - Um teste grande em uma máquina com pouca memória pode degradar a própria medição; a rodada declara a validade.
 
 ## Referências
 
-- `docs/01-visao-e-requisitos.md` (US-009, RF-016, RF-017, RN-009, RN-010), `docs/03-design-detalhado.md` (seção 8.5), `docs/04-estrategia-de-testes.md` (K6-001 a K6-010), `docs/05-seguranca-e-ameacas.md` (T-17, T-18).
+- `docs/01-visao-e-requisitos.md` (US-009, RF-016, RF-017, RN-009, RN-010), `docs/03-design-detalhado.md` (seção 8.5), `docs/04-estrategia-de-testes.md` (K6-001 a K6-014), `docs/05-seguranca-e-ameacas.md` (T-17, T-18).
 - `k6/README.md`, `k6/compare.sh`, `k6/scenarios/compare.js`, `k6/lib/`, `infra/docker-compose.yml` (serviços `k6` e `k6-compare`).
 - ADR 0005, ADR 0010, ADR 0011, ADR 0012.

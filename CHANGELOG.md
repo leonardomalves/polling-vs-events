@@ -32,7 +32,7 @@ A `v0.1.0` ainda não foi publicada (tag, release e visibilidade pública penden
 
 - Dashboard de telemetria em `/telemetry` (US-006, ADR 0007): sinais de ouro lidos de `/metrics`, estados com texto e ícone, tabela alternativa por gráfico, temas claro e escuro, KPIs de entrega medidos no cliente em `/polling` e `/events`. Variável `VITE_TELEMETRY_INTERVAL_MS`.
 - Redesign (US-007, ADR 0008): tela de comparação em `/comparacao` com polling e eventos lado a lado e o cartão de referência do benchmark; largura total e primeira dobra sem rolagem em 1440x900 e 1920x1080; telemetria em veredito, sete KPIs, fluxo do evento, gráficos e abas de detalhe; tokens de design com CSS Modules; fontes Inter e IBM Plex Mono e ícones Lucide auto-hospedados; rodapé "um sistema KREV".
-- Controle "Gerar carga" (US-008, ADR 0011) em `/telemetry` e `/comparacao`: intensidades Leve (2/s), Normal (5/s) e Alta (15/s) e taxa personalizada de 1 a 100 escritas/s, por até 60 s, com mistura de 70% `POST` e 30% `PATCH`, no máximo 8 requisições em voo e parada após 3 erros seguidos; nunca inicia sozinho e fica fora dos contadores dos painéis.
+- Controle "Gerar carga" (US-008, ADR 0011) em `/telemetry` e `/comparacao`: intensidades Leve (2/s), Normal (5/s) e Alta (15/s) e taxa personalizada de 1 a 2.500 escritas/s (teto de **pedido**), por até 60 s e 100.000 escritas, com mistura de 70% `POST` e 30% `PATCH`, no máximo 64 requisições em voo (o excedente é descartado e contado, nunca enfileirado) e parada após 3 erros seguidos; a tela mostra "pedido X/s · efetivo Y/s" ao vivo e uma dica de limite. Medido: o navegador atinge cerca de 1.050 a 1.100 escritas/s, e o pedido de 2.500/s nunca foi atingido por ele; nunca inicia sozinho e fica fora dos contadores dos painéis.
 
 **API (30/11/2026)**
 
@@ -40,7 +40,7 @@ A `v0.1.0` ainda não foi publicada (tag, release e visibilidade pública penden
 
 **Teste de carga e execução (30/11/2026)**
 
-- k6 em Docker (US-009, RF-016, ADR 0009): script fixo `k6/scenarios/compare.js`, igual em polling e em eventos, com parâmetros numéricos validados por faixas de segurança; serviços `k6` e `k6-compare` no perfil `tools` do Compose (contêiner somente leitura, sem capacidades e sem novos privilégios); medição por deltas de `/metrics`; entrega medida só no polling (no modo eventos, `n/d`); resultados indicativos em `results/k6/`. Atalhos `make load`, `make load-compare` e `make test-k6`; 10 testes da lógica em `k6/test`.
+- k6 em Docker (US-009, RF-016, ADR 0009): script fixo `k6/scenarios/compare.js`, igual em polling e em eventos, com parâmetros numéricos validados por faixas de segurança; serviços `k6` e `k6-compare` no perfil `tools` do Compose (contêiner somente leitura, sem capacidades e sem novos privilégios); medição por deltas de `/metrics`; entrega medida só no polling (no modo eventos, `n/d`); resultados indicativos em `results/k6/`. Atalhos `make load`, `make load-compare` e `make test-k6`; 14 testes da lógica em `k6/test`.
 - `compose.yaml` na raiz (RF-017, ADR 0010): `docker compose up -d --build --wait` sobe a stack sem `make` e sem `.env`. Variáveis `K6_VERSION`, `K6_UID` e `K6_GID` no `.env.example`.
 - Testes de layout (sem rolagem em duas resoluções e dois temas), acessibilidade (axe), CSP e orçamento de bundle (JavaScript inicial até 130 kB gzip e CSS inicial até 8 kB gzip, medidos em 106,17 kB e 5,38 kB); `.map` fora da imagem do painel.
 
@@ -51,7 +51,7 @@ A `v0.1.0` ainda não foi publicada (tag, release e visibilidade pública penden
 - Porta publicada do painel: 8080 passa a 8090 (conflito com outro serviço local).
 - `.gitignore` organizado por categoria; só `results/example-report.*` e `.env.example` continuam versionados entre os arquivos gerados e de configuração local.
 - ADR 0009 reescrito: o serviço `loadlab` e a tela `/carga` foram **cancelados** antes de qualquer código (decisão do dono, 30/11/2026); o k6 em linha de comando é a decisão vigente.
-- Documentação de testes com contagens reais (869 testes automatizados: 635 unitários, 76 de integração da API, 28 do bench, 10 de contrato, 10 do k6 e 110 E2E) e catálogo de IDs por arquivo.
+- Documentação de testes com contagens reais (889 testes automatizados: 644 unitários, 76 de integração da API, 28 do bench, 10 de contrato, 14 do k6 e 117 E2E, sendo 115 do script `test` e 2 operacionais) e catálogo de IDs por arquivo.
 
 ### Fixed
 

@@ -51,7 +51,7 @@ flowchart LR
 - 0006 e 0012: o `kind` de cada query vem do nome da consulta nomeada, o que só é possível porque cada operação é uma instrução única do repositório.
 - 0007, 0008 e 0012: a telemetria e a comparação leem `/metrics`; o `kind` (0012, decidido junto do redesign do 0008) permite ver custo por tipo de requisição sem inferência.
 - 0008 e 0011: o controle de carga mora no cabeçalho das telas do redesign e herda a CSP rígida, os tokens e a regra de primeira dobra.
-- 0009 e 0011: o 0009 descarta o serviço que executaria o k6 a pedido do navegador; o 0011 mantém a única carga gerada pelo navegador, leve e limitada ao cliente.
+- 0009 e 0011: o 0009 descarta o serviço que executaria o k6 a pedido do navegador; o 0011 mantém a única carga gerada pelo navegador, com teto de pedido de 2.500 escritas/s limitado no cliente (o navegador atinge cerca de 1.050 a 1.100/s).
 - 0009 e 0010: o k6 só é "executável por qualquer pessoa" porque o Compose da raiz (0010) sobe tudo sem `make` e sem `.env`.
 
 ## Como propor um novo ADR

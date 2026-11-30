@@ -113,7 +113,7 @@ Os IDs OBJ-02 e OBJ-03 valem apenas dentro deste repositório; no portfólio, OB
 | RN-007 | Transições de status válidas: `open → in_progress`, `open → closed`, `in_progress → resolved`, `in_progress → open`, `in_progress → closed`, `resolved → closed`, `resolved → open`. `closed` é terminal. |
 | RN-008 | Uma execução do benchmark é inválida (e marcada como tal no relatório) se menos de 99% dos clientes estiverem conectados no regime estável ou se mais de 1% das escritas planejadas não forem emitidas. |
 | RN-009 | Nenhum número é inventado: sem medição, a interface e os relatórios mostram "sem dados" ou "n/d". Expectativa teórica aparece rotulada como tal, e todo resultado do k6 e do painel é rotulado como indicativo. |
-| RN-010 | Uma rodada do k6 é válida somente se: clientes conectados ≥ 99% do alvo; escritas emitidas ≥ 99% das planejadas; respostas 5xx e requisições com falha ≤ 0,5%; nenhum contador da API reiniciou na janela. Rodada inválida informa o motivo. |
+| RN-010 | Uma rodada do k6 é válida somente se: clientes conectados ≥ 99% do alvo; escritas emitidas ≥ 99% das planejadas e taxa de escrita efetiva (o que a API recebeu por segundo na janela) ≥ 99% da pedida; respostas 5xx e requisições com falha ≤ 0,5%; nenhum contador da API reiniciou na janela. Rodada inválida informa o motivo. |
 | RN-011 | O rótulo `kind` só assume valores de uma lista fechada; qualquer outro valor de entrada é ignorado. Só `resync` pode vir do cliente (cabeçalho `x-pve-kind`) e apenas em `GET /tickets` com `since`. |
 
 ## 7. Requisitos funcionais
@@ -136,8 +136,8 @@ IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais fora
 | RF-012 | O front deve oferecer a rota `/telemetry` com indicadores, fluxo do evento e gráficos dos sinais de ouro (tráfego, latência, erros, saturação), a partir de `GET /metrics`, com os limiares de `infra/prometheus/alerts.yml` e alternativa acessível em tabela (ADR 0007). | Should | Pedido de 30/11/2026 |
 | RF-013 | O front deve apresentar polling e eventos lado a lado em `/comparacao` (página inicial), com KPIs hierarquizados, tabela compacta com rolagem interna e o cartão de referência do benchmark, e as quatro rotas devem caber na primeira dobra em 1440x900 e 1920x1080 (ADR 0008). | Must | Pedido de 30/11/2026 |
 | RF-014 | A API deve rotular `db_queries_total`, `http_requests_total` e `http_request_duration_seconds` com `kind` (`snapshot`, `poll`, `resync`, `write`, `other`), de baixa cardinalidade, aceitar o cabeçalho opcional `x-pve-kind: resync` em `GET /tickets?since=` (liberado no CORS) e documentá-lo no OpenAPI (ADR 0012). No banco, `resync` não existe: só o HTTP o distingue. | Should | Novo (ADR 0008) |
-| RF-015 | O painel deve oferecer, em `/telemetry` e `/comparacao`, o controle "Gerar carga": escritas reais iniciadas só pelo usuário, nas intensidades Leve (2/s), Normal (5/s), Alta (15/s) ou Personalizado (inteiro de 1 a 100 escritas/s), por no máximo 60 s, uma execução por vez, no máximo 8 requisições em voo, parada após 3 erros seguidos ou aba oculta, cancelamento imediato e requisições fora dos contadores dos painéis (ADR 0011). | Could | Pedido de 30/11/2026 |
-| RF-016 | O sistema deve oferecer um teste de carga k6 de script fixo (`k6/scenarios/compare.js`), idêntico em polling e em eventos (só parâmetros quantitativos mudam, dentro de faixas seguras), executado só com Docker: o serviço `k6` roda uma rodada em um modo e o serviço `k6-compare` roda polling e depois eventos, imprime a tabela lado a lado e grava JSON em `results/k6/`. A carga no banco e na API é medida por deltas de `GET /metrics`; a entrega é medida só no polling (no modo eventos, "n/d"); todo resultado é rotulado como indicativo (ADR 0009). | Must | Pedido de 30/11/2026 (reescopado) |
+| RF-015 | O painel deve oferecer, em `/telemetry` e `/comparacao`, o controle "Gerar carga": escritas reais iniciadas só pelo usuário, nas intensidades Leve (2/s), Normal (5/s), Alta (15/s) ou Personalizado (inteiro de 1 a 2.500 escritas/s, que é o **teto de pedido**: o navegador envia menos, ver US-008-CA-08), por no máximo 60 s e 100.000 escritas por execução, uma execução por vez, no máximo 64 requisições em voo (o excedente é descartado e contado, nunca enfileirado), parada após 3 erros seguidos ou aba oculta, cancelamento imediato, taxa pedida e taxa efetiva visíveis e requisições fora dos contadores dos painéis (ADR 0011). | Could | Pedido de 30/11/2026 |
+| RF-016 | O sistema deve oferecer um teste de carga k6 de script fixo (`k6/scenarios/compare.js`), idêntico em polling e em eventos (só parâmetros quantitativos mudam, dentro de faixas seguras: até 2.000 clientes, de 1 a 2.500 escritas/s, de 10 a 300 s; escritas em lote automáticas acima de 200/s; recusa por orçamento de memória), executado só com Docker: o serviço `k6` roda uma rodada em um modo e o serviço `k6-compare` roda polling e depois eventos, imprime a tabela lado a lado e grava JSON em `results/k6/`. A carga no banco e na API é medida por deltas de `GET /metrics`; a entrega é medida só no polling (no modo eventos, "n/d"); todo resultado é rotulado como indicativo (ADR 0009). | Must | Pedido de 30/11/2026 (reescopado) |
 | RF-017 | O repositório deve subir com `docker compose up -d --build --wait` na raiz, sem `make` e sem `.env`, e expor o k6 como serviço de linha de comando no perfil `tools` (`docker compose run --rm k6`) (ADR 0010). | Must | Pedido de 30/11/2026 |
 
 ## 8. Requisitos não funcionais
@@ -147,7 +147,7 @@ IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais fora
 | RNF-001 | Desempenho: com 1.000 clientes e 20 escritas/s, o modo eventos deve reduzir as queries/s no banco em ≥ 90% frente ao polling de 2 s. | `make bench` (LT-004); referência: `results/example-report.md` (redução de 96,1%, PASS) | Must | Dossiê |
 | RNF-002 | Latência: P95 entre a escrita e a chegada no cliente < 200 ms no modo eventos, em máquina local. | Harness + `updatedAt` no payload (LT-005); referência: P95 de 45 ms, PASS | Should | Dossiê |
 | RNF-003 | Reprodutibilidade: o benchmark roda em máquina limpa só com Docker. | CI executa um bench reduzido (LT-001); o job nunca rodou no GitHub (AD-18) | Must | Dossiê |
-| RNF-004 | Segurança do laboratório: portas publicadas só em `127.0.0.1`, sem segredos reais no repositório, limite de corpo de requisição, CORS restrito a origens declaradas; contêineres do k6 somente leitura, sem capacidades e sem escalada de privilégio; faixas máximas no k6 e no controle de carga. | ST-001 a ST-010, UT-091, UT-098, K6-001, revisão do compose | Must | Novo |
+| RNF-004 | Segurança do laboratório: portas publicadas só em `127.0.0.1`, sem segredos reais no repositório, limite de corpo de requisição, CORS restrito a origens declaradas; contêineres do k6 somente leitura, sem capacidades e sem escalada de privilégio; faixas máximas no k6 (até 2.500 escritas/s, 2.000 clientes, orçamento de memória e VUs) e no controle de carga (até 2.500 escritas/s, 100.000 por execução); limites de memória, CPU e processos do contêiner do k6. | ST-001 a ST-010, UT-091, UT-098, K6-001, revisão do compose | Must | Novo |
 | RNF-005 | Observabilidade: toda a API instrumentada com as métricas do catálogo (`06-observabilidade-e-operacao.md`), logs estruturados em JSON com `requestId`. | IT-011, IT-015, OT-001, OT-002 | Must | Novo |
 | RNF-006 | Qualidade: cobertura ≥ 70% no domínio, CI verde na `main`, lint, typecheck, contrato e build como portões. | Portões do CI (`04`, seção 7); o CI nunca rodou no GitHub (AD-18) | Must | Dossiê (DoD) |
 | RNF-007 | Tempo de subida: clone, `docker compose up` e painel acessível em menos de 5 minutos em máquina limpa. | Medição manual registrada em `results/` (a medir; `[A DEFINIR: Léo]`) | Must | Dossiê (DoD) |
@@ -173,8 +173,8 @@ limite de recurso, origem de requisição e privilégio mínimo.
 | US-005 | Entregue | IT-009, IT-010, ST-006 | Nenhuma |
 | US-006 | Entregue | Testes do web (domínio e componentes) e E2E-TEL-001 a E2E-TEL-008 | CA-07 em 375 e 768 px verificado manualmente em 30/11/2026, sem teste automático nessas larguras |
 | US-007 | Entregue | E2E-007a a E2E-007e, E2E-LAYOUT, E2E-A11Y, portão de bundle | Nenhuma |
-| US-008 | Entregue | UT-091 a UT-098; E2E-008a a E2E-008g | Nenhuma |
-| US-009 | Entregue, reescopada em 30/11/2026 (o `loadlab` foi cancelado) | K6-001 a K6-010; 4 rodadas de fumaça em `results/k6/` | Rodada completa com 1.000 clientes não executada (indicativo) |
+| US-008 | Entregue | UT-091 a UT-100; E2E-008a a E2E-008h | O teto de pedido (2.500/s) não é atingido pelo navegador: efetivo medido de cerca de 1.050 a 1.100/s |
+| US-009 | Entregue, reescopada em 30/11/2026 (o `loadlab` foi cancelado) | K6-001 a K6-014; rodadas reais em `results/k6/` (indicativas; ver `04`, K6-SMOKE e K6-CARGA) | Rodada completa com 1.000 clientes não executada; 2.500 escritas/s não é atingido de forma válida nesta máquina (teto prático medido: cerca de 2.450/s) |
 
 ### US-001 Comparar os modos
 
@@ -454,10 +454,17 @@ Funcionalidade: Carga de demonstração (/telemetry e /comparacao)
 
   Cenário: US-008-CA-03 Limites (limite)
     Dado qualquer intensidade (Leve 2/s, Normal 5/s, Alta 15/s) ou taxa personalizada
-    Então a taxa personalizada é um inteiro de 1 a 100 por segundo e nunca passa disso
-    E a duração nunca passa de 60 s
-    E há no máximo uma execução por vez e no máximo 8 requisições em voo (as excedentes são descartadas, não enfileiradas)
+    Então a taxa personalizada é um inteiro de 1 a 2.500 por segundo (o teto de pedido) e a faixa é recusada com a mensagem "Use um inteiro de 1 a 2.500"
+    E a duração nunca passa de 60 s e uma execução nunca passa de 100.000 escritas (ao atingir, termina sozinha e o resumo diz "limite de 100.000 escritas")
+    E há no máximo uma execução por vez e no máximo 64 requisições em voo (as excedentes são descartadas e contadas, nunca enfileiradas)
     E três erros consecutivos param a carga e mostram o motivo
+
+  Cenário: US-008-CA-08 Taxa pedida e taxa efetiva (limite)
+    Dado uma taxa personalizada que o navegador não consegue sustentar (por exemplo, 2.500/s)
+    Então a tela mostra "pedido X/s · efetivo Y/s" ao vivo, com o efetivo medido por uma média móvel de cerca de 2 s
+    E o que o navegador não conseguiu enviar é contado como descartado, nunca enfileirado nem escondido
+    E, se o efetivo ficar abaixo de 80% do pedido por mais de 3 s, uma dica de limite aparece e é anunciada uma vez por execução
+    E o resumo final diz "pedido X/s · efetivo Y/s · N enviadas · D descartadas · E com erro"
 
   Cenário: US-008-CA-04 Não distorce a comparação (limite)
     Dado uma carga em andamento
@@ -480,7 +487,9 @@ Funcionalidade: Carga de demonstração (/telemetry e /comparacao)
     E o texto de ajuda informa que os tickets são reais, onde está o limite e que a referência é o make bench
 ```
 
-Notas de segurança: a API do laboratório não tem limite de taxa nem autenticação (uso local), então o limite fica no cliente e é dito no texto de ajuda do controle. A carga cria tickets reais no banco do laboratório, e o `make bench` zera a tabela. O CA-07 foi acrescentado em 30/11/2026 para registrar o que o E2E-008a já verificava.
+Notas de segurança: a API do laboratório não tem limite de taxa nem autenticação (uso local), então o limite fica no cliente e é dito no texto de ajuda do controle. A carga cria tickets reais no banco do laboratório, e o `make bench` zera a tabela. O CA-07 foi acrescentado em 30/11/2026 para registrar o que o E2E-008a já verificava, e o CA-08 para registrar o limite medido do navegador.
+
+Medição real do navegador em 30/11/2026 (Chrome via Playwright, API quieta, 4 s por taxa, `/readyz` 200 em todas): pedido de 100/s resultou em 100/s efetivos (403 enviadas, 0 descartadas); 500/s em 499/s (2.013); 1.000/s em 995/s (4.022 enviadas, 5 descartadas); 2.500/s em 1.073/s (4.342 enviadas, 5.728 descartadas, 0 erros). O platô do navegador fica em cerca de 1.050 a 1.100 escritas/s (HTTP/1.1 com cerca de 6 conexões por origem) e **o pedido de 2.500/s nunca foi atingido pelo navegador**; nesse pedido a API ficou em cerca de 100% de um núcleo. Com 8 requisições em voo a taxa medida era de 315/s, com 16 cerca de 600/s, com 32 cerca de 1.000/s, com 64 de 1.097/s e com 128 de 1.075/s: acima de 64 o navegador só enfileira, e por isso o limite é 64. Para taxas maiores, use o `k6-compare` (US-009).
 
 ### US-009 Rodar o mesmo teste de carga k6 nos dois modos com um comando
 
@@ -509,10 +518,17 @@ Funcionalidade: Teste de carga k6 nos dois modos (k6-compare)
     E API_URL e o caminho de saída só aceitam o formato esperado
 
   Cenário: US-009-CA-03 Valor fora da faixa (limite)
-    Dado CLIENTS=5000 (faixa permitida 1 a 2000)
+    Dado CLIENTS=5000 (faixa permitida 1 a 2000), ou WRITES_PER_SECOND=3000 (faixa permitida 1 a 2500)
     Quando executo o k6-compare
     Então o teste aborta antes de qualquer requisição, listando cada parâmetro inválido e a faixa permitida
     E nenhuma escrita é feita, nenhuma comparação é gerada e o código de saída é diferente de zero
+
+  Cenário: US-009-CA-09 Memória e limites do contêiner (limite)
+    Dado parâmetros dentro das faixas, mas cuja estimativa de memória passa do orçamento (K6_MEM_BUDGET_MB, padrão 1200 MiB)
+    Quando executo o k6-compare
+    Então o teste recusa antes de qualquer requisição, informando a estimativa e quantos clientes cabem
+    E os contêineres do k6 rodam com mem_limit (padrão 1536m), cpus (padrão 3) e pids_limit 1024
+    E o código de saída 137 é explicado como falta de memória
 
   Cenário: US-009-CA-04 API fora do ar (erro)
     Dado a API sem responder em GET /metrics
@@ -524,6 +540,7 @@ Funcionalidade: Teste de carga k6 nos dois modos (k6-compare)
     Dado qualquer resultado do k6
     Então vem rotulado "indicativo; a medição de referência é o make bench"
     E uma rodada que não cumpriu a carga (RN-010) é marcada INVÁLIDA com o motivo, sem esconder os números
+    E o registro traz a taxa de escrita pedida, a emitida e a efetiva (o que a API recebeu por segundo na janela), com o lote, os VUs e os descartes
     E a entrega no modo eventos aparece como "n/d" com a explicação, nunca como número inventado
 
   Cenário: US-009-CA-06 Qualquer pessoa executa (feliz, RF-017)
@@ -617,13 +634,13 @@ IDs sem marca no nome do teste são mapeados por arquivo na seção 6 daquele do
 | RF-012 | US-006-CA-01 a CA-09 | UT-070 a UT-079, E2E-TEL-001 a E2E-TEL-008, E2E-A11Y | `web.telemetry` |
 | RF-013 | US-007-CA-01 a CA-08 | UT-080 a UT-085, E2E-007a a E2E-007e, E2E-LAYOUT, E2E-A11Y, portão de bundle (`GATE-BUNDLE`) | `web.shell`, `web.compare` |
 | RF-014 | US-007-CA-09 | UT-090, IT-015, UT-085, CT-001 | `api.metrics`, `api.rest`, `web` (cabeçalho `x-pve-kind`) |
-| RF-015 | US-008-CA-01 a CA-07 | UT-091 a UT-098, E2E-008a a E2E-008g | `web.demo-load` |
-| RF-016 | US-009-CA-01 a CA-05, CA-07, CA-08 | K6-001 a K6-010, K6-SMOKE (manual) | `k6`, `infra` |
+| RF-015 | US-008-CA-01 a CA-08 | UT-091 a UT-100, E2E-008a a E2E-008h, E2E-TEXT | `web.demo-load` |
+| RF-016 | US-009-CA-01 a CA-05, CA-07 a CA-09 | K6-001 a K6-014, K6-SMOKE e K6-CARGA (manuais) | `k6`, `infra` |
 | RF-017 | US-009-CA-06 | CI-COMPOSE (manual hoje; sem job de CI) | `compose.yaml`, `infra` |
 | RNF-001 | US-001-CA-01 | LT-004, LT-006 | `bench.*`, `api.db` |
 | RNF-002 | US-002-CA-01 | LT-005, E2E-001 | `api.gateway`, `bench.clients` |
 | RNF-003 | US-001-CA-01 | LT-001 (job `bench-ci`) | `bench.*`, `infra` |
-| RNF-004 | (transversal) | ST-001 a ST-010, UT-091, UT-098, K6-001 | `api.*`, `infra`, `k6`, `web.demo-load` |
+| RNF-004 | (transversal) | ST-001 a ST-010, UT-091, UT-098, UT-099, K6-001, K6-012 | `api.*`, `infra`, `k6`, `web.demo-load` |
 | RNF-005 | US-003 | IT-011, IT-015, OT-001, OT-002, OT-003 | `api.metrics`, `infra` |
 | RNF-006 | (transversal) | Portões de CI | todos |
 | RNF-007 | DoD | Medição manual (a medir) | `infra` |
@@ -663,4 +680,4 @@ Cobertura inversa: todo critério `US-00X-CA-0Y` e `RF-00X-CA-0Y` aparece na tab
 
 - Dossiê "Projetos open source" (28/11/2026), Projeto 1: requisitos RF-001 a RF-004 e RNF-001 a RNF-003.
 - Código e execuções de 30/11/2026: `apps/api/openapi.yaml`, `k6/README.md`, `k6/compare.sh`, `results/example-report.json`, saídas de teste citadas em `04-estrategia-de-testes.md`.
-- `adr/` (ADR 0001 a 0012) e `governance/HISTORICO-E-DECISOES.md` (DEC-001 a DEC-031).
+- `adr/` (ADR 0001 a 0012) e `governance/HISTORICO-E-DECISOES.md` (DEC-001 a DEC-032).

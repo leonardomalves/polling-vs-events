@@ -95,17 +95,17 @@ Os três caminhos diferem no rigor. Escolha pelo que você quer saber.
 
 | Caminho | Comando | Rigor | Para quê |
 | --- | --- | --- | --- |
-| 1. **Botão** | "Gerar carga" em `/comparacao` ou `/telemetry` | Demonstração | Ver o efeito ao vivo. Taxa de 2/s, 5/s, 15/s ou um valor personalizado de 1 a 100 escritas/s, por até 60 s, só começa quando você pede. |
+| 1. **Botão** | "Gerar carga" em `/comparacao` ou `/telemetry` | Demonstração | Ver o efeito ao vivo. Taxa de 2/s, 5/s, 15/s ou um pedido personalizado de 1 a 2.500 escritas/s (teto de pedido, não promessa: o navegador mediu cerca de 1.050 a 1.100/s), por até 60 s e 100.000 escritas, só começa quando você pede. A tela mostra "pedido X/s · efetivo Y/s". |
 | 2. **k6 por linha de comando** | `docker compose run --rm k6-compare` | Indicativo, 1 repetição | O mesmo teste nos dois modos e uma tabela lado a lado em cerca de 1,5 minuto. |
 | 3. **`make bench`** | `make bench` | Referência | Repetições alternadas, regras de validade, veredito, hardware no relatório. |
 
 <p align="center">
   <img src="docs/img/carga-personalizada.png" alt="O controle de carga com o campo Personalizado aberto em 20 escritas por segundo e o texto de ajuda" width="920">
   <br>
-  <sub>Caminho 1: o controle de carga com o campo personalizado aberto. O teto fica no cliente, porque a API não tem limite de taxa.</sub>
+  <sub>Caminho 1: o controle de carga com o campo personalizado aberto. O teto fica no cliente, porque a API não tem limite de taxa; a tela mostra a taxa pedida e a efetiva.</sub>
 </p>
 
-O **caminho 2** só precisa de Docker. Os parâmetros são variáveis de ambiente com faixas seguras (clientes de 1 a 2.000, escritas de 1 a 100/s, janela de 10 a 300 s); valores fora da faixa abortam antes de qualquer requisição.
+O **caminho 2** só precisa de Docker. Os parâmetros são variáveis de ambiente com faixas seguras (clientes de 1 a 2.000, escritas de 1 a 2.500/s, janela de 10 a 300 s); valores fora da faixa, ou um teste cuja memória estimada passa do orçamento, abortam antes de qualquer requisição. Medido na máquina do autor, 2.500/s não é atingido de forma válida: o teto prático foi de cerca de 2.450 escritas/s, saturado pela CPU da API (veja as Limitações conhecidas).
 
 ```bash
 docker compose run --rm -e CLIENTS=100 -e WRITES_PER_SECOND=10 -e DURATION_SECONDS=30 k6-compare
@@ -228,13 +228,13 @@ Contagens de uma execução local em 30/11/2026 (os workflows do GitHub Actions 
 | Camada | Resultado | Comando |
 | --- | --- | --- |
 | Unitário da API | 111 testes, 8 arquivos; cobertura do domínio 93,7% das instruções, 95,3% das linhas | `pnpm --filter @pve/api run test:unit` |
-| Unitário do web | 427 testes, 36 arquivos; domínio e view-models com 99,7% das linhas | `pnpm --filter @pve/web run test:unit` |
+| Unitário do web | 436 testes, 36 arquivos; domínio e view-models com 99,7% das linhas | `pnpm --filter @pve/web run test:unit` |
 | Unitário do bench | 97 testes, 7 arquivos; estatística e relatório com 100% das linhas | `pnpm --filter @pve/bench run test:unit` |
 | Integração da API (Postgres e Redis reais por Testcontainers) | 76 testes, 6 arquivos | `pnpm --filter @pve/api run test:integration` |
 | Integração do bench (harness, cenários de caos contra uma API simulada) | 27 passaram, 1 ignorado, 4 arquivos | `pnpm --filter @pve/bench run test:integration` |
 | Contrato da API (OpenAPI) | 10 testes; lint do Redocly válido | `pnpm exec redocly lint apps/api/openapi.yaml` e `pnpm --filter @pve/api run test:contract` |
-| Lógica de comparação do k6 | 10 testes | `node --test k6/test` |
-| Ponta a ponta (Playwright, stack real) | 108 testes em 9 arquivos, todos passaram (3,0 min); mais 2 em `test:ops` (provisionamento do Grafana, alvos do Prometheus) | `pnpm --filter @pve/e2e run test` (stack no ar; `E2E_CHANNEL=chrome` para usar o Chrome instalado) |
+| Lógica de comparação do k6 | 14 testes | `node --test k6/test` |
+| Ponta a ponta (Playwright, stack real) | 115 testes em 9 arquivos, todos passaram em duas execuções seguidas; mais 2 em `test:ops` (provisionamento do Grafana, alvos do Prometheus) | `pnpm --filter @pve/e2e run test` (stack no ar; `E2E_CHANNEL=chrome` para usar o Chrome instalado) |
 | Bundle do web | JS inicial 106,2 kB, CSS 5,4 kB gzip (orçamento de 130 kB e 8 kB) | `pnpm --filter @pve/web build` |
 | Tipos e lint | `tsc --noEmit` em 4 pacotes; ESLint e Prettier | `pnpm -r run typecheck` e `pnpm run lint` |
 
@@ -281,7 +281,7 @@ compose.yaml     Entrada na raiz: inclui infra/docker-compose.yml
 - **A API é o gargalo do modo eventos** com 1.000 streams (cerca de 90% de um núcleo na execução de referência).
 - **O benchmark divide a máquina com o sistema medido**, e os números variam entre máquinas. O relatório sinaliza as execuções em que o harness satura; compare razões.
 - **A entrega por evento não é medida pelo k6** (`n/d`); ela vem das telas e do `make bench`.
-- **A carga embutida não tem limite no servidor.** O teto (100 escritas/s, uma execução, 8 requisições em voo) é aplicado pelo navegador, porque a API não tem limite de taxa. `/comparacao` roda os dois transportes ao mesmo tempo, então dobra a carga.
+- **A carga embutida não tem limite no servidor.** O teto (um pedido de até 2.500 escritas/s, 100.000 escritas e 60 s por execução, uma execução por vez, 64 requisições em voo) é aplicado pelo navegador, porque a API não tem limite de taxa. É um teto de pedido: medido em 30/11/2026, o navegador envia no máximo cerca de 1.050 a 1.100 escritas/s (um pedido de 2.500/s deu 1.073/s efetivos e 5.728 escritas descartadas em 4 s) e a CPU da API chega a cerca de um núcleo; o que o navegador não consegue enviar é descartado e contado, nunca enfileirado. Para taxas maiores use o `k6-compare`, cujo teto prático nesta máquina foi de cerca de 2.450 escritas/s (um pedido de 2.500/s deu rodada inválida). `/comparacao` roda os dois transportes ao mesmo tempo, então dobra a carga.
 - **No Docker Desktop (WSL2) o cAdvisor não expõe o nome dos contêineres**, então o painel "Container CPU" do Grafana fica vazio nessa plataforma; a CPU do relatório vem do `docker stats` e a da tela vem de `/metrics`.
 - **O CI não rodou no GitHub.** Os workflows de `.github/workflows` (lint, typecheck, unitários, integração, contrato, build, E2E, bench-ci, segurança, CodeQL, release) estão escritos e validados localmente, mas a conta de hospedagem está com a cobrança bloqueada, então nunca foram executados lá. Não há selo de CI de propósito.
 - **A interface e a documentação, exceto o README em inglês, estão em português.** O WebSocket é discutido só no ADR 0001; não há implementação com WebSocket.

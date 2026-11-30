@@ -8,7 +8,7 @@ Os itens abaixo são limitações **conhecidas, documentadas e aceitas** para a 
 
 - A API não tem autenticação, TLS nem limite de taxa por cliente (T-11, D-07). Quem alcança a porta `3000` pode criar e alterar tickets.
 - As senhas do `compose.yaml` e do `.env.example` (`pve_app_dev`, `pve_admin_dev`, `pve_monitor_dev`, `admin`) são **valores de desenvolvimento públicos**, não segredos (T-19). O Grafana aceita visualizador anônimo, somente leitura.
-- O teste de carga k6 (`k6-compare`) e o controle "Gerar carga" do painel geram carga real contra a própria API local. Os limites que eles têm (faixas do script, teto de 100 escritas/s e 60 s no navegador) são guarda-corpos de quem gera a carga, não controles da API (T-17, T-20).
+- O teste de carga k6 (`k6-compare`) e o controle "Gerar carga" do painel geram carga real contra a própria API local. Os limites que eles têm (faixas do script, com teto de pedido de 2.500 escritas/s e memória limitada no contêiner; no navegador, teto de pedido de 2.500 escritas/s, 100.000 escritas e 60 s por execução) são guarda-corpos de quem gera a carga, não controles da API (T-17, T-20). Medido em 30/11/2026, a API satura a CPU de um núcleo perto de 2.200 a 2.500 escritas/s.
 - O perfil `bench` monta o socket do Docker no contêiner do benchmark. É opt-in, só para máquina de desenvolvimento (T-12).
 - Os tickets são sintéticos. **Não insira dados pessoais**: o dado vive só no volume local do Postgres.
 

@@ -48,7 +48,7 @@ Ordem sugerida. Nada aqui foi marcado como feito sem evidência.
 | --- | --- | --- | --- |
 | 1 | Resolver o bloqueio de cobrança da conta do GitHub e executar o CI (AD-18) | Pendente | Sem isso não há badge verde nem evidência de CI para RNF-003 e RNF-006 |
 | 2 | CI verde na `main`: `lint`, `typecheck`, `unit`, `integration`, `contract`, `build`, `e2e`, `bench-ci`, `security` | Pendente | Reexecutar também o CodeQL; avaliar a calibração dos limiares de `bench-ci` (D-12) |
-| 3 | Reexecutar o `pnpm --filter @pve/e2e run test` completo (108 testes) e o `test:ops` (2) contra a stack e guardar a saída | Pendente | Último registro: 108 E2E verdes em 3,0 min e 2 de `test:ops` verdes, em 30/11/2026 (local); falta a execução no CI do GitHub (AD-18) |
+| 3 | Reexecutar o `pnpm --filter @pve/e2e run test` completo (115 testes) e o `test:ops` (2) contra a stack e guardar a saída | Pendente | Último registro: 115 E2E verdes (duas execuções seguidas) e 2 de `test:ops` verdes, em 30/11/2026 (local); falta a execução no CI do GitHub (AD-18) |
 | 4 | Rodar o gitleaks no histórico completo (ST-007) | Pendente | Não executado localmente |
 | 5 | Confirmar ou retirar a frase do 99,9% do caso real (AD-01) | Pendente | `[A DEFINIR: Léo]` |
 | 6 | README em inglês e em português com capturas de tela de `docs/img/`, diagrama e números do `results/example-report.md` | Em andamento | Fora deste documento; conferir que os números do README batem com o relatório de referência |
@@ -69,7 +69,7 @@ Ordem sugerida. Nada aqui foi marcado como feito sem evidência.
 | Outbox transacional para publicação (fecha D-03) | M | Elimina a perda por escrita dupla; reaproveita o padrão do projeto irmão de mensageria |
 | `Idempotency-Key` em `POST /tickets` | P | Retry seguro do escritor |
 | `nightly.yml`: `CLIENTS=5000`, bench completo informativo e caos | M | LT-003 e CH-001 a CH-003 automáticos |
-| Colocar `node --test k6/test` e um job de fumaça do k6 e do Compose da raiz no CI (fecha D-13 e D-14) | P | Os 10 testes do k6 e o "sobe sem `make` e sem `.env`" hoje não têm portão |
+| Colocar `node --test k6/test` e um job de fumaça do k6 e do Compose da raiz no CI (fecha D-13 e D-14) | P | Os 14 testes do k6 e o "sobe sem `make` e sem `.env`" hoje não têm portão |
 | Marcar nos testes os IDs de catálogo que ainda não estão no código (fecha D-15) | P | Rastreabilidade por `grep` |
 | Trivy e SBOM no CI e no release (ST-008, D-17) | P | Previstos em `05`, ainda não implementados |
 | Traces OpenTelemetry (spans de escrita, publicação, difusão) | M | Caminho passa a cruzar processos |
@@ -161,7 +161,7 @@ Escala: probabilidade e impacto em Alta (A), Média (M), Baixa (B). Responsável
 | RISK-12 | Resultado do bench reprovar RNF-001 ou RNF-002 e a narrativa do projeto enfraquecer | B | M | Publicar o relatório honesto, documentar a causa e o custo deslocado para a API; o valor do projeto é a metodologia e a decisão registrada | Veredito FAIL na execução completa |
 | RISK-13 | O CI do GitHub permanece bloqueado por cobrança e o repositório é publicado sem CI verde, sem badge e sem evidência de CI (RNF-003, RNF-006) | A | M | Não publicar badges antes do CI verde; resolver a cobrança (ou usar outro runner) antes da tag; manter a execução local documentada em `04` | Passo 1 do checklist de publicação sem resolução |
 | RISK-14 | O resultado indicativo do k6 ou da carga de demonstração é lido como medição de referência (menos repetições, uma máquina, sem entrega no modo eventos) | M | M | Rótulo "indicativo; a medição de referência é o make bench" em todo resultado; `n/d` em vez de número inventado (RN-009); README e ADR 0009 separam os três caminhos (painel, k6, bench) | Número do k6 citado no README ou em post sem a ressalva |
-| RISK-15 | O k6 ou a carga de demonstração derruba a API local sem autenticação nem limite de taxa, ou invalida uma medição em curso | M | B | Faixas validadas no script; limites do controle do painel; rodada inválida declarada (RN-010); T-17 e T-20 em `05`; limite de taxa na API (v0.2) | Rodadas inválidas por clientes ou escritas abaixo de 99% |
+| RISK-15 | O k6 ou a carga de demonstração derruba a API local sem autenticação nem limite de taxa, ou invalida uma medição em curso. Com o teto de pedido de 2.500/s (30/11/2026), a API satura a CPU de um núcleo perto de 2.200 a 2.500 escritas/s: o teto está no limite do que ela suporta | M | M | Faixas validadas no script, recusa por orçamento de memória e de VUs, limites do contêiner (memória, CPU e processos); limites do controle do painel (2.500/s, 100.000 escritas, 64 em voo, 60 s); rodada inválida declarada (RN-010); T-17 e T-20 em `05`; limite de taxa na API (v0.2) | Rodadas inválidas por clientes ou escritas abaixo de 99% |
 | RISK-16 | Registro de governança e de decisões desatualizado em relação ao código, e IDs de teste sem marca quebram a rastreabilidade | M | B | Atualizar no mesmo commit (DoD do `01`); D-15 marca os IDs; conferir links e diagramas antes do release | Divergência encontrada na revisão de documentos |
 
 Riscos que se materializaram ou mudaram em 30/11/2026:
@@ -192,9 +192,9 @@ Dívidas conscientes, aceitas na v0.1, com gatilho de pagamento.
 | D-10 | Actions por tag, imagens por tag | Simplicidade da v0.1 | v0.2 (endurecimento) | v0.2 |
 | D-11 | Sem sinalização quando o banco regride (`since` à frente do estado) | Cenário de laboratório (`down -v`) | Restauração de backup em uso real | v1.0 |
 | D-12 | Parâmetros de CI (`BENCH_MIN_REDUCTION_PCT=85`, `BENCH_MAX_P95_MS=500`) não calibrados | Sem medição ainda | Primeiras 10 execuções do CI | v0.1.0 (pós-calibração) |
-| D-13 | Os 10 testes do k6 (`node --test k6/test`) não estão em nenhum job de CI | Rodam em `make test-k6`; a lógica é pura e rápida | Primeira execução do CI no GitHub | v0.2 |
+| D-13 | Os 14 testes do k6 (`node --test k6/test`) não estão em nenhum job de CI | Rodam em `make test-k6`; a lógica é pura e rápida | Primeira execução do CI no GitHub | v0.2 |
 | D-14 | Sem job que suba a stack a partir da raiz, sem `make` e sem `.env` (CI-COMPOSE); o job `e2e` usa `make up` | Verificação manual (`docker compose config`) | Primeira execução do CI no GitHub | v0.2 |
-| D-15 | IDs de catálogo (UT-070 a UT-080, UT-084, UT-085, UT-099, GATE-BUNDLE, K6-001 a K6-010) sem marca no nome dos testes | O arquivo de cada grupo está mapeado em `04`, seção 6 | Revisão de rastreabilidade | v0.2 |
+| D-15 | IDs de catálogo (UT-070 a UT-080, UT-084, UT-085, UT-099, GATE-BUNDLE, K6-001 a K6-014) sem marca no nome dos testes | O arquivo de cada grupo está mapeado em `04`, seção 6 | Revisão de rastreabilidade | v0.2 |
 | D-16 | Entrega por evento não medida no k6 (sem `xk6-sse`) | Compilar código de terceiros não foi autorizado (AD-02); a tabela diz `n/d` | Autorização do dono | v0.2 |
 | D-17 | Trivy e SBOM previstos em `05` e ausentes dos workflows | Foco da v0.1 em lint, testes e bench | Antes de publicar como projeto de referência | v0.2 |
 | D-18 | O escopo `k6` (usado no commit `cf75ffd`) não consta em `scope-enum` do `commitlint.config.js`, então o commitlint em PR o recusaria | Os commits locais não passaram por PR | Primeiro PR com commit de escopo `k6` | v0.1.0 (antes da publicação) |

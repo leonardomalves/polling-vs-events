@@ -422,7 +422,7 @@ sequenceDiagram
 
 ### 7.6 Carga de demonstração
 
-**Figura 7.6. Carga de demonstração ([ADR 0011](adr/0011-carga-de-demonstracao-no-navegador.md)).** O botão "Gerar carga" roda no navegador, escreve na mesma API pública e nunca começa sozinho. O teto é do cliente porque a API não tem limite de taxa. Essas escritas não entram nos contadores dos painéis.
+**Figura 7.6. Carga de demonstração ([ADR 0011](adr/0011-carga-de-demonstracao-no-navegador.md)).** O botão "Gerar carga" roda no navegador, escreve na mesma API pública e nunca começa sozinho. O teto (de pedido: 2.500 escritas/s, 100.000 escritas e 60 s por execução) é do cliente porque a API não tem limite de taxa; o navegador envia no máximo cerca de 1.050 a 1.100 escritas/s e a tela mostra o pedido e o efetivo. Essas escritas não entram nos contadores dos painéis.
 
 ```mermaid
 sequenceDiagram
@@ -433,11 +433,11 @@ sequenceDiagram
   participant A as api
   participant T as Telas (/comparacao, /telemetry)
 
-  U->>D: escolhe Leve 2/s, Normal 5/s, Alta 15/s ou Personalizado (1 a 100) e clica em Iniciar
+  U->>D: escolhe Leve 2/s, Normal 5/s, Alta 15/s ou Personalizado (1 a 2.500) e clica em Iniciar
   D->>L: createDemoLoad(taxa)
   loop a cada 50 ms, até 60 s
     D->>L: next(requisições em voo)
-    L-->>D: escritas devidas (70% POST, 30% PATCH), descarta as que passariam de 8 em voo
+    L-->>D: escritas devidas (70% POST, 30% PATCH), descarta e conta as que passariam de 64 em voo
     D->>A: POST /tickets ou PATCH /tickets/:id
     A-->>D: 201 ou 200
     D->>L: report(resultado, id criado)

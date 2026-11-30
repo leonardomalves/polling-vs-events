@@ -34,7 +34,7 @@ docker compose run --rm -e CLIENTS=200 -e WRITES_PER_SECOND=10 -e DURATION_SECON
 docker compose run --rm k6 run /scripts/scenarios/compare.js -e MODE=events -e CLIENTS=200   # um modo só
 ```
 
-Os parâmetros são só numéricos e têm faixas de segurança (por exemplo, `CLIENTS` de 1 a 2000); veja [`k6/README.md`](k6/README.md). No Git Bash para Windows, prefixe o último comando com `MSYS_NO_PATHCONV=1`. Os resultados ficam em `results/k6/` (não versionado).
+Os parâmetros são só numéricos e têm faixas de segurança (`CLIENTS` de 1 a 2000, `WRITES_PER_SECOND` de 1 a 2500, `DURATION_SECONDS` de 10 a 300) e um orçamento de memória que recusa testes grandes demais; 2.500/s é o teto de pedido, e nesta máquina o teto válido medido foi de cerca de 2.450/s; veja [`k6/README.md`](k6/README.md). No Git Bash para Windows, prefixe o último comando com `MSYS_NO_PATHCONV=1`. Os resultados ficam em `results/k6/` (não versionado).
 
 Para desligar: `docker compose down` (mantém os volumes) ou `docker compose --profile bench --profile tools down -v --remove-orphans` (apaga tudo).
 

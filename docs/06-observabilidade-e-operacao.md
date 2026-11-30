@@ -237,7 +237,7 @@ Formato: sintoma, diagnóstico, ação, verificação.
 
 - **Sintoma:** o comando termina com `a rodada polling falhou (código N); nenhuma comparação foi gerada`, com `a rodada events não gravou ...`, com `esperado ...` (parâmetro fora da faixa), ou a tabela traz `Rodada válida: não` com o motivo.
 - **Diagnóstico:**
-  - Parâmetro fora da faixa: o k6 aborta antes de qualquer requisição (`CLIENTS` 1 a 2000, `WRITES_PER_SECOND` 1 a 100, `DURATION_SECONDS` 10 a 300, `POLL_INTERVAL_MS` 500 a 10000).
+  - Parâmetro fora da faixa: o k6 aborta antes de qualquer requisição (`CLIENTS` 1 a 2000, `WRITES_PER_SECOND` 1 a 2500, `DURATION_SECONDS` 10 a 300, `POLL_INTERVAL_MS` 500 a 10000); também aborta, informando quantos clientes cabem, quando a estimativa de memória passa de `K6_MEM_BUDGET_MB`. Código de saída 137 é falta de memória do contêiner (`mem_limit` 1536m).
   - O código 99 não é falha: indica limiar do k6 ultrapassado, e o registro da rodada existe e declara a própria validade.
   - Rodada inválida: menos de 99% dos clientes conectados, menos de 99% das escritas emitidas, mais de 0,5% de 5xx ou falhas, ou contador da API reiniciado na janela. Costuma ser a máquina saturada (muitos `CLIENTS` ou abas do painel abertas).
   - Sem permissão para gravar em `results/k6` (Linux): o contêiner roda como `K6_UID:K6_GID` (padrão 1000:1000); passe o dono de `./results` pelo ambiente do shell, por exemplo `K6_UID=$(id -u) K6_GID=$(id -g) docker compose run --rm k6-compare`.

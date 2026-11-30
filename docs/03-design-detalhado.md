@@ -878,7 +878,10 @@ Os parâmetros são lidos de variáveis de ambiente por `k6/lib/params.js` (fun�
 | --- | --- | --- | --- |
 | `MODE` | (sem padrão) | `polling`, `events` | Obrigatória no `compare.js`; o `compare.sh` a define em cada rodada |
 | `CLIENTS` | `100` | 1 a 2000 | VUs de polling, ou conexões SSE mantidas abertas |
-| `WRITES_PER_SECOND` | `10` | 1 a 100 | Taxa constante de chegada de escritas (`constant-arrival-rate`) |
+| `WRITES_PER_SECOND` | `10` | 1 a 2500 | Taxa constante de chegada de escritas (`constant-arrival-rate`). É o teto de **pedido**: nesta máquina o teto prático válido foi de cerca de 2.450/s (ver 8.5, "Limites medidos") |
+| `WRITE_BATCH` | `0` (automático) | 0 a 50 | Escritas por iteração (`http.batch`). Automático: 1 até 200/s e `min(25, ⌈taxa ÷ 200⌉)` acima; a média continua exatamente `WRITES_PER_SECOND` |
+| `K6_MAX_VUS` | `3000` | 10 a 20000 | Teto de VUs do processo (clientes mais escritores); se não couber, o script recusa antes de qualquer requisição |
+| `K6_MEM_BUDGET_MB` | `1200` | 128 a 16384 | Orçamento de memória (80% do `mem_limit` de 1536m): a estimativa acima dele **recusa** o teste |
 | `DURATION_SECONDS` | `30` | 10 a 300 | Janela de medição |
 | `POLL_INTERVAL_MS` | `2000` | 500 a 10000 | Intervalo de polling, com atraso inicial uniforme por cliente |
 | `RAMP_SECONDS` | `10` | 1 a 600 | Rampa mínima; efetiva = `max(RAMP_SECONDS, CLIENTS ÷ 200)`, arredondada para cima |
@@ -894,10 +897,10 @@ Variáveis do Compose (`infra/docker-compose.yml`, perfil `tools`):
 
 | Serviço | Entrypoint | Variáveis e padrões |
 | --- | --- | --- |
-| `k6` | `k6` (use `run /scripts/scenarios/compare.js -e MODE=...`) | `API_URL=http://api:3000`, `K6_NO_USAGE_REPORT=true`, `HOME=/tmp`; os parâmetros vão por `-e` |
+| `k6` | `k6` (use `run /scripts/scenarios/compare.js -e MODE=...`) | `API_URL=http://api:3000`, `K6_NO_USAGE_REPORT=true`, `HOME=/tmp`, `GOMEMLIMIT` (`K6_GOMEMLIMIT`, padrão 1400MiB), `GOMAXPROCS` (`K6_CPUS`), `K6_MEM_BUDGET_MB` e `K6_MAX_VUS`; os parâmetros vão por `-e` |
 | `k6-compare` | `/bin/sh /scripts/compare.sh` | As mesmas, mais `CLIENTS`, `WRITES_PER_SECOND`, `DURATION_SECONDS`, `POLL_INTERVAL_MS`, `RAMP_SECONDS`, `WARMUP_SECONDS`, `SEED_TICKETS` e `WRITE_MIX_CREATE_PCT`, com `${VAR:-padrão}` e os padrões da tabela acima |
 
-Ambos usam a imagem `grafana/k6:${K6_VERSION:-0.54.0}`, montam `../k6` em `/scripts` **somente leitura** e `../results` em `/results`, rodam como `${K6_UID:-1000}:${K6_GID:-1000}` com `read_only: true`, `tmpfs` em `/tmp`, `cap_drop: [ALL]` e `no-new-privileges`, e dependem da API saudável. `K6_UID` e `K6_GID` devem ser o dono de `./results` no host (em Linux); em Docker Desktop o padrão basta.
+Ambos usam a imagem `grafana/k6:${K6_VERSION:-0.54.0}`, montam `../k6` em `/scripts` **somente leitura** e `../results` em `/results`, rodam como `${K6_UID:-1000}:${K6_GID:-1000}` com `read_only: true`, `tmpfs` em `/tmp`, `cap_drop: [ALL]` e `no-new-privileges`, limitados por `mem_limit` (`K6_MEM_LIMIT`, padrão 1536m), `cpus` (`K6_CPUS`, padrão 3) e `pids_limit` 1024, e dependem da API saudável. O `compare.sh` explica o código de saída 137 como falta de memória. `K6_UID` e `K6_GID` devem ser o dono de `./results` no host (em Linux); em Docker Desktop o padrão basta.
 
 Atenção a um acoplamento: `CLIENTS`, `WRITES_PER_SECOND`, `POLL_INTERVAL_MS`, `DURATION_SECONDS`, `WARMUP_SECONDS` e `RAMP_SECONDS` têm os mesmos nomes das variáveis do benchmark (8.3). O `.env.example` as deixa vazias (valem os padrões acima, que são menores que os do bench); quem definir `CLIENTS=1000` no `.env` para o `make bench` também muda o `k6-compare`, e as faixas de segurança do k6 (por exemplo, `CLIENTS` até 2000) continuam valendo.
 
@@ -925,12 +928,16 @@ flowchart TD
 
 | Cenário | Executor | O que faz |
 | --- | --- | --- |
-| `writers` | `constant-arrival-rate` a `WRITES_PER_SECOND` por segundo, por toda a rodada | `POST /tickets` com probabilidade `WRITE_MIX_CREATE_PCT`%; senão `PATCH` de `priority` ou `description` num ticket sorteado do conjunto semeado; VUs pré-alocados `max(10, ⌈taxa ÷ 2⌉)`, máximo `max(50, 4 × taxa)` |
+| `writers` | `constant-arrival-rate` a `WRITES_PER_SECOND` por segundo, por toda a rodada | `POST /tickets` com probabilidade `WRITE_MIX_CREATE_PCT`%; senão `PATCH` de `priority` ou `description` num ticket sorteado do conjunto semeado. Acima de 200/s as escritas saem em lote (`http.batch`, até 25 por iteração, a média não muda). VUs pré-alocados `max(10, ⌈(taxa ÷ lote) × 0,05 s⌉)`; máximo `max(pré-alocados, 50, 10 × pré-alocados)`, limitado a `K6_MAX_VUS − CLIENTS` |
 | `clients` (polling) | `ramping-vus`, sobe até `CLIENTS` na rampa efetiva e mantém | Carrega o snapshot, espera um atraso inicial uniforme em `[0, POLL_INTERVAL_MS)` e chama `GET /tickets?since=` a cada intervalo (sem rajada de recuperação se atrasar); repete enquanto `hasMore` |
 | `clients` (eventos) | idem | Carrega o snapshot e mantém `GET /stream?lastEventId=<cursor>` aberto até o fim, com `timeout` igual ao tempo restante e `responseType: 'none'`; o timeout esperado não conta como falha |
 | `observer` | 1 VU, 1 iteração | Espera o fim do aquecimento, lê `/metrics`, repete a cada 1 s até o fim e calcula o delta entre a primeira e a última leitura |
 
-Limiares do k6: `http_req_failed{kind:api}` com taxa < 1%; `write_duration` p95 < 1000 ms; `dropped_iterations` ≤ 1% das escritas planejadas. Violar um limiar faz o k6 sair com código 99; o `compare.sh` aceita 0 e 99 (a rodada registra a própria validade) e interrompe nos demais.
+Limiares do k6: `http_req_failed{kind:api}` com taxa < 1%; `write_duration` p95 < 1000 ms; `dropped_iterations` ≤ 1% das escritas planejadas. Violar um limiar faz o k6 sair com código 99 (as iterações descartadas são convertidas em escritas pelo tamanho do lote); o `compare.sh` aceita 0 e 99 (a rodada registra a própria validade) e interrompe nos demais.
+
+#### Limites medidos (30/11/2026, nesta máquina)
+
+O teto de pedido de 2.500 escritas/s é uma decisão do dono; o que a stack sustenta é menor. Medições do k6 em polling (20 clientes, janela de 12 s, API real), indicativas: 100/s deu 99,99/s efetivos, p95 de escrita de 2,8 ms e CPU da API de 12%; 500/s deu 500/s, 4,2 ms e 50%; 1.000/s deu 1.000/s, 5,2 ms (lote de 5) e 71%; todas válidas. Com 2.500/s a rodada foi **inválida** (efetiva de 2.442/s, 97,7% do pedido; 1.053 escritas descartadas; p95 de 450 ms; CPU da API de 113%). O teto prático válido é de **cerca de 2.450 escritas/s**, saturado pela CPU de um núcleo do Node da API; o banco (cerca de 2.500 queries/s) e o k6 (abaixo de 1 GiB) não saturaram. Estimativa de memória recusando antes de qualquer requisição, exemplo real: 2.000 clientes de polling a 2.500/s dão "memória estimada 2693 MiB passa do orçamento de 1200 MiB" e cerca de 756 clientes cabem.
 
 #### O que cada rodada mede
 
@@ -944,27 +951,31 @@ Limiares do k6: `http_req_failed{kind:api}` com taxa < 1%; `write_duration` p95 
 | Entrega p50, p95 e p99 | `Date.now() − updatedAt` de cada item novo recebido na janela | **Só no polling.** No modo eventos o k6 não lê o fluxo SSE evento a evento (sem extensão, AD-02) e o resultado é `n/d`, com nota |
 | Escritas planejadas × emitidas, p95 de escrita | Contadores e tendência do k6 | |
 
-Registro da rodada (`results/k6/<modo>-<carimbo>.json`, `schemaVersion: 1`): `indicative: true`, `note` ("indicativo; a medição de referência é o make bench"), `mode`, `startedAt`, `params` (com rampa e aquecimento efetivos), `window.seconds`, `valid`, `invalidReasons`, `db`, `http`, `api.cpuPercent`, `sse`, `writer`, `delivery` (`measurable` e percentis, ou a nota), `clients` e `thresholdsFailed`. O `compare-<carimbo>.json` reúne as duas rodadas, a redução e a expectativa teórica.
+Registro da rodada (`results/k6/<modo>-<carimbo>.json`, `schemaVersion: 1`): `indicative: true`, `note` ("indicativo; a medição de referência é o make bench"), `mode`, `startedAt`, `params` (com rampa e aquecimento efetivos), `window.seconds`, `valid`, `invalidReasons`, `db`, `http`, `api.cpuPercent`, `sse`, `writer` (inclui `writes_requested`, `writes_emitted`, `writes_requested_per_s`, `writes_effective_per_s`, lote, VUs e descartes), `delivery` (`measurable` e percentis, ou a nota), `clients` e `thresholdsFailed`. O `compare-<carimbo>.json` reúne as duas rodadas, a redução e a expectativa teórica.
 
-Validade da rodada (RN-010, mesmos limiares do ADR 0005): clientes conectados ≥ 99% do alvo (no polling conta clientes que carregaram o snapshot; em eventos, o mínimo de conexões SSE na janela); escritas emitidas ≥ 99% das planejadas; 5xx e requisições com falha ≤ 0,5%; nenhum reinício de contador da API; janela de medição não vazia. Uma rodada inválida **não** é escondida: aparece com o motivo na tabela e no JSON.
+Validade da rodada (RN-010, mesmos limiares do ADR 0005): clientes conectados ≥ 99% do alvo (no polling conta clientes que carregaram o snapshot; em eventos, o mínimo de conexões SSE na janela); escritas emitidas ≥ 99% das planejadas; taxa de escrita efetiva (o que a API recebeu por segundo na janela, por deltas de `http_requests_total{kind="write"}`) ≥ 99% da pedida; 5xx e requisições com falha ≤ 0,5%; nenhum reinício de contador da API; janela de medição não vazia. Uma rodada inválida **não** é escondida: aparece com o motivo na tabela e no JSON.
 
 Redução impressa: `(1 − queries/s eventos ÷ queries/s polling) × 100`, com a expectativa teórica `C/T ÷ (C/T + W)` ao lado como contexto.
 
 ### 8.6 Carga de demonstração do navegador (US-008, ADR 0011)
 
-O controle "Gerar carga" usa o domínio puro `apps/web/src/domain/demoLoad.ts` (sem I/O: relógio e aleatoriedade injetados) e o hook `apps/web/src/lib/useDemoLoad.ts`. As constantes são exportadas e testadas (UT-091 a UT-098):
+O controle "Gerar carga" usa o domínio puro `apps/web/src/domain/demoLoad.ts` (sem I/O: relógio e aleatoriedade injetados) e o hook `apps/web/src/lib/useDemoLoad.ts`. As constantes são exportadas e testadas (UT-091 a UT-099):
 
 | Constante | Valor | Significado |
 | --- | --- | --- |
-| `MAX_RATE_PER_SECOND` | 100 | Teto da taxa efetiva, em escritas por segundo (a API não tem limite de taxa; o limite fica no cliente) |
-| `MIN_CUSTOM_RATE` | 1 | Mínimo da taxa personalizada; a entrada aceita só inteiros de 1 a 100 (até 4 dígitos, sem decimais, sinais ou espaços) |
+| `MAX_CUSTOM_RATE` | 2500 | Teto da taxa **pedida**, em escritas por segundo (a API não tem limite de taxa; o limite fica no cliente). Não é o que o navegador consegue enviar: o platô medido é de cerca de 1.050 a 1.100/s |
+| `MIN_CUSTOM_RATE` | 1 | Mínimo da taxa personalizada; a entrada aceita só inteiros de 1 a 2.500 (até 4 dígitos, sem decimais, sinais ou espaços) |
 | Intensidades | Leve 2/s, Normal 5/s (padrão), Alta 15/s | Predefinições; "Personalizado" abre o campo numérico |
 | `MAX_DURATION_MS` | 60000 | Teto de uma execução; ao fim, a carga para sozinha |
-| `MAX_IN_FLIGHT` | 8 | Requisições abertas ao mesmo tempo; a escrita devida acima disso é descartada e contada, não enfileirada |
+| `MAX_IN_FLIGHT` | 64 | Requisições abertas ao mesmo tempo; a escrita devida acima disso é descartada e contada, não enfileirada. Medido: com 8 deu 315/s, com 16 cerca de 600/s, com 32 cerca de 1.000/s, com 64 1.097/s e com 128 1.075/s; acima de 64 o navegador (HTTP/1.1, cerca de 6 conexões) só enfileira |
+| `MAX_TOTAL_WRITES` | 100000 | Teto de escritas por execução (a 2.500/s, 60 s seriam 150.000 tickets no banco do laboratório); ao atingir, a execução termina sozinha com o motivo `limit` e o resumo diz "limite de 100.000 escritas" |
+| `RATE_AVERAGE_MS` | 2000 | Janela da média móvel da taxa efetiva mostrada ao vivo |
+| `LOW_RATE_SHARE`, `HINT_AFTER_MS` | 0,8 e 3000 | Efetivo abaixo de 80% do pedido por mais de 3 s mostra a dica de limite (anunciada uma vez por execução) |
+| `CATCH_UP_MS` | 250 | Dívida de um relógio parado (temporizador limitado) além disso é perdoada, sem rajada e sem contar descarte |
 | `MAX_CONSECUTIVE_ERRORS` | 3 | Falhas seguidas (rede ou 5xx) que encerram a execução; um 4xx não é falha do servidor e não conta |
 | `POST_SHARE` | 0,7 | Fatia de `POST`; o resto é `PATCH` de `priority` ou `description` (50% cada), só em tickets criados na própria execução; sem ticket criado, a escrita vira `POST` |
 
-Ritmo: a cada tique de 50 ms o planejador calcula quantas escritas já eram devidas (`⌊t × taxa⌋ + 1 − emitidas`), sem acumular rajada. Motivos de término: `finished`, `stopped` (botão ou taxa zero), `errors`, `hidden` (aba oculta) e `unmounted`. O resumo diz quantas escritas foram enviadas, quantas falharam e quantas foram descartadas por lentidão.
+Ritmo: a cada tique de 25 ms o planejador calcula quantas escritas já eram devidas (`⌊t × taxa⌋ + 1 − emitidas`), sem acumular rajada. Motivos de término: `finished`, `stopped` (botão ou taxa zero), `errors`, `hidden` (aba oculta), `unmounted` e `limit` (100.000 escritas). A tela mostra "pedido X/s · efetivo Y/s" ao vivo (`data-testid` `demo-load-requested`, `demo-load-effective`, `demo-load-rates`, `demo-load-time` e `demo-load-hint`); o resumo diz "pedido X/s · efetivo Y/s · N enviadas · D descartadas · E com erro". O que o navegador não consegue enviar é **descartado e contado**, nunca enfileirado; o pedido de 2.500/s resultou, em 4 s, em 1.073/s efetivos, 4.342 enviadas e 5.728 descartadas, sem erros.
 
 As escritas usam `fetch` direto para a API, **não** o cliente HTTP contado do painel; por isso não entram nos contadores de polling e eventos de `/comparacao` (US-008-CA-04, verificado em E2E-008c). Não há `style` em linha (CSP).
 
