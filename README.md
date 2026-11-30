@@ -1,151 +1,311 @@
 # polling-vs-events
 
-[![CI](https://github.com/leonardomalves/polling-vs-events/actions/workflows/ci.yml/badge.svg)](https://github.com/leonardomalves/polling-vs-events/actions/workflows/ci.yml)
+**The same real-time ticket panel built twice, once polling the database and once pushing events (Redis Pub/Sub + Server-Sent Events), with a reproducible benchmark that shows what the database stops paying and where the cost moves.**
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/leonardomalves/polling-vs-events?include_prereleases)](https://github.com/leonardomalves/polling-vs-events/releases)
+![Node 22](https://img.shields.io/badge/node-22-339933.svg)
+![TypeScript](https://img.shields.io/badge/typescript-strict-3178c6.svg)
+![Docker Compose](https://img.shields.io/badge/docker-compose%20v2-2496ed.svg)
 
 > English | [Português (Brasil)](README.pt-BR.md)
 
-> Status: **documentation-first (pre-code)**. The design is complete and reviewed; the implementation follows the
-> delivery plan in [`docs/08-roadmap-e-riscos.md`](docs/08-roadmap-e-riscos.md). Every number below marked **to be
-> measured** will be produced by this repository itself (`make bench`), never typed in by hand.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/comparacao-dark.png">
+    <img src="docs/img/comparacao-light.png" alt="The /comparacao screen: polling and events side by side, both fed by the same writes, with the benchmark reference card" width="920">
+  </picture>
+  <br>
+  <sub><code>/comparacao</code> with the built-in load running (5 writes/s). Left: polling every 2 s. Right: events over SSE. The interface is in Portuguese (pt-BR).</sub>
+</p>
 
-## The problem
+It is a public laboratory distilled from a real production case (anonymized; the originating system is not named). Everything runs from one `docker compose` command, and every number on this page comes from a run you can repeat.
 
-Dashboards that poll the database every N seconds multiply database load by the number of open clients, and take the
-system down at peak. This repository implements the **same real-time ticket panel twice** and ships a reproducible
-benchmark that shows how much the database stops suffering when polling is replaced by Redis Pub/Sub + Server-Sent Events.
+## What this proves
 
-It is a public lab distilled from a real production case (anonymized; the originating system is not named).
+Reference run of `make bench` on 30/11/2026: **1,000 open clients, 20 writes/s, 60 s measurement window after a 15 s warm-up, 3 alternating repetitions per mode, 6 of 6 runs valid.** Machine: Intel Core i7-10700F (16 logical cores), Docker Desktop on WSL2 (Docker 29.9.2). Median values; full report in [`results/example-report.md`](results/example-report.md), raw data in [`results/example-report.json`](results/example-report.json).
+
+| Metric (steady state) | Polling, 2 s | Events (SSE) | Source of the number |
+| --- | --- | --- | --- |
+| Database queries/s | 520.6 | 20.5 | `pg_stat_statements`, counted inside Postgres |
+| Database CPU (% of one core) | 17.6 | 2.4 | Docker Engine stats |
+| Open database connections (mean) | 7.7 | 3.5 | `pg_stat_activity` |
+| Delivery latency P95, write to client | 1,902 ms | 45 ms | harness, `updatedAt` to receipt |
+| **API CPU (% of one core): where the cost moves** | 42.4 | **90.5** | Docker Engine stats |
+| Write latency P95 seen by the writer | 4.0 ms | 40.6 ms | k6 |
+
+- **Database queries/s dropped by 96.1%** (target at least 90%: PASS) and events-mode delivery P95 was 45 ms (target below 200 ms: PASS). The measured reduction matches the closed formula `L / (L + W)` = 500 / 520 = 96.2%.
+- **The API pays the bill.** To hold 1,000 open streams it used about 90% of one core, against 42% in polling mode, and writes became slower for the writer. One Node process is close to its limit at this size, which is why multi-instance is on the roadmap rather than hidden.
+- These values are valid for that machine and those parameters. Compare the ratios, not the absolute values; the report always prints the hardware and the parameters (ADR 0005).
+
+The `/comparacao` screen shows the same numbers as a fixed "reference" card, clearly separated from the live values.
+
+## Quick start (3 steps)
+
+Requirement: **Docker with Docker Compose v2** (2.20 or newer, because the root `compose.yaml` uses `include`). No `make`, Node, pnpm or `.env` file is needed. Works the same on Linux, macOS and Windows (PowerShell, CMD or Git Bash).
+
+```bash
+git clone https://github.com/leonardomalves/polling-vs-events.git   # 1. get the code
+cd polling-vs-events
+docker compose up -d --build --wait                                  # 2. build and start the stack, wait until healthy
+# 3. open http://localhost:8090
+```
+
+The first run builds the API and web images locally and pulls the base images, so it is slower than the next runs, which reuse the Docker cache. The time depends on your machine and connection; it was not measured for this page.
+
+| What | URL (bound to `127.0.0.1` only) |
+| --- | --- |
+| Dashboard, start page redirects to `/comparacao` | http://localhost:8090 |
+| API (`/healthz`, `/readyz`, `/metrics`, `/tickets`, `/stream`) | http://localhost:3000 |
+| Grafana, provisioned dashboard "Polling vs Events", anonymous viewer | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+| PostgreSQL / Redis (for debugging) | `localhost:5432` / `localhost:6379` |
+
+Stop and clean:
+
+```bash
+docker compose down                                                # stop, keep the database volume
+docker compose --profile bench --profile tools down -v --remove-orphans   # stop and remove volumes
+```
+
+If port 8090, 3000, 3001 or 9090 is taken, change the left side of the mapping in [`infra/docker-compose.yml`](infra/docker-compose.yml). More cases: [troubleshooting](docs/07-guia-de-desenvolvimento.md#12-solução-de-problemas).
+
+## Tour of the dashboard
+
+| Route | Question it answers | Screenshot |
+| --- | --- | --- |
+| `/comparacao` (start page) | How much does the database save with events, and what does it cost? Both transports side by side, with the benchmark reference card. | [dark](docs/img/comparacao-dark.png), [light](docs/img/comparacao-light.png) |
+| `/polling` | What does the polling mode do? One request per interval, even with nothing new. | [dark](docs/img/polling-dark.png) |
+| `/events` | What does the events mode do? One stream, the server pushes each change. | [dark](docs/img/eventos-dark.png) |
+| `/telemetry` | Is the system healthy and where does the cost go, database or API? KPIs, event flow, golden-signal charts, read from `GET /metrics` in the browser. | [dark](docs/img/telemetria-dark.png), [light](docs/img/telemetria-light.png) |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/telemetria-dark.png">
+    <img src="docs/img/telemetria-light.png" alt="The /telemetry screen: seven KPIs, the event flow, four charts and the details tabs, with the load running" width="920">
+  </picture>
+  <br>
+  <sub><code>/telemetry</code> while the load runs: the same page the evaluator uses to see where the cost goes.</sub>
+</p>
+
+Every screen fits in 1440x900 and 1920x1080 without scrolling (checked by an automated test), has a light and a dark theme, and works by keyboard. The screenshots in `docs/img/` are generated from the running stack by [`e2e/tests/screenshots.spec.ts`](e2e/tests/screenshots.spec.ts).
+
+## Load testing: three paths
+
+The three paths differ in rigor. Pick by what you want to know.
+
+| Path | Command | Rigor | Use it for |
+| --- | --- | --- | --- |
+| 1. **Button** | "Gerar carga" on `/comparacao` or `/telemetry` | Demonstration | Watching the effect live. Rate 2/s, 5/s, 15/s or a custom value from 1 to 100 writes/s, up to 60 s, starts only when you ask. |
+| 2. **k6 by command line** | `docker compose run --rm k6-compare` | Indicative, 1 repetition | The same test in both modes and a side-by-side table in about 1.5 minutes. |
+| 3. **`make bench`** | `make bench` | Reference | Alternating repetitions, validity rules, verdict, hardware in the report. |
+
+<p align="center">
+  <img src="docs/img/carga-personalizada.png" alt="The load control with the Personalizado field open at 20 writes per second and its help tooltip" width="920">
+  <br>
+  <sub>Path 1: the load control with the custom field open. The cap lives in the client, because the API has no rate limit.</sub>
+</p>
+
+**Path 2** needs only Docker. Parameters are environment variables with safe ranges (clients 1 to 2,000, writes 1 to 100/s, window 10 to 300 s); out-of-range values abort before any request.
+
+```bash
+docker compose run --rm -e CLIENTS=100 -e WRITES_PER_SECOND=10 -e DURATION_SECONDS=30 k6-compare
+```
+
+Real output of that command (30/11/2026, same machine as above; it took 1 min 37 s end to end):
+
+```text
+Comparação polling x eventos (1 repetição; indicativo; a medição de referência é o make bench)
+Parâmetros: 100 clientes, 10 escritas/s, janela de 30s, polling a cada 2000 ms
+
+Métrica                                                    polling    eventos
+-----------------------------------------------------------------------------
+Queries/s no banco (total)                                    60.7       10.7
+  leitura                                                     50.7        0.7
+  escrita                                                     10.0       10.0
+Requisições HTTP/s (total)                                    61.9       11.9
+CPU da API (% de 1 núcleo)                                     5.9        4.2
+Conexões SSE (mín / pico)                                    0 / 0  100 / 100
+Entrega p50 / p95 / p99 (ms) (amostras)  996 / 1901 / 1986 (29821)      n/d *
+Escritas planejadas x emitidas                           451 x 451  451 x 451
+Rodada válida                                                  sim        sim
+
+* Entrega no modo eventos: n/d no k6; use a tela /events ou make bench.
+
+Redução de queries/s no banco (eventos vs polling): 82.4%  (expectativa teórica C/T ÷ (C/T + W): 83.3%)
+```
+
+(The table was shortened here; the command also prints the per-`kind` rows.) At 100 clients the reduction is smaller than at 1,000 because the formula depends on the number of clients: fewer readers, less to save.
+
+**Delivery in events mode is `n/d` in k6 on purpose.** Plain k6 does not read an SSE stream event by event, and a third-party extension (xk6) is deliberately not used. Event delivery comes from the `/events` screen and from `make bench`, whose Node harness parses each frame. Details in [`k6/README.md`](k6/README.md).
+
+**Path 3** is the reference measurement. With `make`:
+
+```bash
+make bench                      # defaults: CLIENTS=1000 WRITES_PER_SECOND=20 POLL_INTERVAL_MS=2000, several minutes
+CLIENTS=5000 make bench         # larger run; the report records the parameters
+make bench-ci                   # reduced profile
+```
+
+Without `make` (for example on Windows): `docker compose up -d --build --wait`, then `docker compose --profile bench run --rm --build bench`. Close the browser tabs first, because `/comparacao` runs both transports at once and doubles the load. The run takes several minutes: 3 repetitions of each mode, each with a ramp, a 15 s warm-up and a 60 s window.
 
 ## Architecture
 
+**Figure 1. Overview.** The browser talks to the API directly (REST and one SSE stream); the web container only serves static files. Polling hits Postgres on every request; events hit Postgres only for the first snapshot and for writes.
+
 ```mermaid
 flowchart LR
-  subgraph Clients["Open clients"]
-    A["Browser /polling"]
-    B["Browser /events"]
-  end
-  subgraph API["apps/api - Fastify"]
-    R["REST: POST/PATCH/GET /tickets"]
-    G["SSE gateway: GET /stream"]
-  end
-  DB[("PostgreSQL 16")]
-  RD[("Redis 7 - channel tickets.changed")]
-  W["Writers (k6)"]
+  classDef app fill:#eef2f7,stroke:#51606f,color:#15171a
+  classDef store fill:#e8f0fe,stroke:#3b6fd4,color:#15171a
+  classDef obs fill:#f4f4f5,stroke:#8a8f98,color:#15171a
 
-  A -- "GET /tickets?since= every 2 s" --> R
-  R -- "SELECT on every poll" --> DB
-  W -- "POST / PATCH" --> R
-  R -- "INSERT / UPDATE" --> DB
-  R -- "PUBLISH after commit" --> RD
-  RD -- "SUBSCRIBE" --> G
-  G -- "SSE push, Last-Event-ID replay" --> B
-  B -. "initial load only: GET /tickets" .-> R
+  browser["Browser<br/>React SPA"]:::app
+  web["web<br/>nginx, static files, CSP"]:::app
+  api["api<br/>Fastify: REST, SSE gateway, /metrics"]:::app
+  postgres[("postgres 16<br/>tickets, change_seq")]:::store
+  redis[("redis 7<br/>channel tickets.changed")]:::store
+  prom["prometheus + exporters + cadvisor"]:::obs
+  graf["grafana"]:::obs
+
+  web -- "serves the bundle" --> browser
+  browser -- "polling mode: GET /tickets?since= every 2 s" --> api
+  browser -- "events mode: GET /stream (SSE), one connection" --> api
+  api -- "SELECT on every poll; INSERT, UPDATE on writes" --> postgres
+  api -- "PUBLISH after commit" --> redis
+  redis -- "SUBSCRIBE" --> api
+  prom -- "scrape /metrics" --> api
+  graf -- "PromQL" --> prom
 ```
 
-- **Mode A (`/polling`)**: the front-end calls `GET /tickets?since=<cursor>` every 2 s (configurable); the API queries Postgres on every call.
-- **Mode B (`/events`)**: a write goes to Postgres and is published to `tickets.changed`; the SSE gateway subscribes to the
-  channel and pushes the event to connected clients. The database is read only on the initial load.
-- A load generator simulates N open clients and M writes per second. Grafana shows database queries/s, CPU, P95 and open
-  connections; `make bench` writes `results/report.md` with a side-by-side table.
+**Figure 2. Life of one write in events mode.** The response to the writer does not wait for the publication; a failed publication becomes a metric, never a lost commit.
 
-## Quick start
+```mermaid
+sequenceDiagram
+  autonumber
+  participant W as Writer (UI or k6)
+  participant A as api (REST)
+  participant P as postgres
+  participant R as redis
+  participant S as api (subscriber, replay buffer)
+  participant G as api (SSE gateway)
+  participant C as Browser /events
 
-Requirements: Docker with Compose v2 and `make`. Nothing else is needed to run the stack or the benchmark.
-
-```bash
-git clone https://github.com/leonardomalves/polling-vs-events.git
-cd polling-vs-events
-make up                   # creates .env from .env.example (dev-only values, no secrets) and starts the stack
-# without make: cp .env.example .env && docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
+  W->>A: POST /tickets
+  A->>P: INSERT ... RETURNING * (one statement)
+  P-->>A: ticket with change_seq = 901, version = 1
+  A-->>W: 201 Created
+  A->>R: PUBLISH tickets.changed (event id = 901)
+  R-->>S: message
+  S->>S: buffer.push(event)
+  S->>G: broadcast(event)
+  G-->>C: id: 901, event: ticket
+  Note over C: applies the ticket only if its version is newer
 ```
 
-| Service | URL |
-| --- | --- |
-| Comparison: polling and events side by side, with the benchmark reference (start page) | http://localhost:8090/ |
-| Telemetry dashboard (KPIs, event flow and charts of the four golden signals, read from `/metrics`) | http://localhost:8090/telemetry |
-| Panel, polling mode | http://localhost:8090/polling |
-| Panel, events mode | http://localhost:8090/events |
-| API | http://localhost:3000 (`/healthz`, `/readyz`, `/metrics`) |
-| Grafana (provisioned dashboard, anonymous viewer) | http://localhost:3001 |
-| Prometheus | http://localhost:9090 |
+Full set of diagrams (C4 context, containers, components, deployment, reconnection, telemetry, k6): [`docs/02-arquitetura.md`](docs/02-arquitetura.md).
 
-Run the benchmark (the full run is estimated at about 10 minutes; the reduced CI profile at about 2 minutes, both to be confirmed):
+## Engineering highlights
 
-```bash
-make bench                          # defaults: CLIENTS=1000 WRITES_PER_SECOND=20 POLL_INTERVAL_MS=2000
-CLIENTS=5000 make bench             # larger run; the report records the parameter used
-make bench-ci                       # reduced profile, same as CI
+| Decision | Why a reviewer should care | Where to look |
+| --- | --- | --- |
+| **Cursor by `change_seq`**, a database sequence renewed by a trigger on every update | Monotonic and comparable, no clock skew; it is the polling cursor and the SSE `id:` at once | [ADR 0003](docs/adr/0003-cursor-por-change-seq.md), [`0001_init.sql`](apps/api/migrations/0001_init.sql) |
+| **Replay with a coverage floor** | A reconnecting client gets the missed events from memory, or an explicit `reset`; the system never pretends nothing was lost | [ADR 0004](docs/adr/0004-buffer-de-replay-no-gateway.md), [`replayBuffer.ts`](apps/api/src/domain/replayBuffer.ts) |
+| **Idempotent apply by `version`** on the client | Duplicates, overlap on replay and reordering are harmless by construction | [`ticketStore.ts`](apps/web/src/domain/ticketStore.ts) |
+| **One SQL statement per counted operation** | The application counter and `pg_stat_statements` can be compared one to one; the SQL catalog is a single object | [`ticketsRepo.ts`](apps/api/src/db/ticketsRepo.ts), [ADR 0005](docs/adr/0005-metodologia-do-benchmark.md) |
+| **`kind` label** on `db_queries_total` and `http_requests_total` (`snapshot`, `poll`, `resync`, `write`, `other`) | Cost per request type is measured on the server, not inferred (ADR 0012) | [`kind.ts`](apps/api/src/observability/kind.ts) |
+| **Publish after commit, with a timeout, never throwing** | The dual-write gap is declared and observable (`events_published_total{result="error"}`), not hidden | [`publisher.ts`](apps/api/src/events/publisher.ts) |
+| **Least-privilege database roles** | The runtime pool uses `pve_app` (SELECT, INSERT, UPDATE on `tickets`); the admin URL is used once for migrations and dropped | [`01-init.sql`](infra/postgres/init/01-init.sql), [`runtime.ts`](apps/api/src/runtime.ts) |
+| **CSP without `unsafe-inline`**, design tokens, self-hosted fonts (Inter, IBM Plex Mono) | Scripts, styles and fonts only from the same origin; the build gate fails on an inline script or a style attribute in the HTML | [`nginx.conf`](apps/web/nginx.conf), [ADR 0008](docs/adr/0008-redesign-do-painel-tokens-e-css-modules.md) |
+| **Pure domain, I/O barred by ESLint** | `domain/` cannot import `pg`, `ioredis`, `fastify` or `react`; the UI layer cannot import data layers | [`eslint.config.js`](eslint.config.js) |
+| **Accessibility checked, not claimed** | axe with no serious or critical violation on every route and tab in both themes, keyboard operation, a table alternative per chart | [`a11y.spec.ts`](e2e/tests/a11y.spec.ts) |
+| **Bundle budget** | Initial JS up to 130 kB gzip and CSS up to 8 kB gzip, enforced by the build (now 106.2 kB and 5.4 kB) | [`check-bundle-size.mjs`](apps/web/scripts/check-bundle-size.mjs) |
+| **E2E layout test: no scrolling** | Every screen fits 1440x900 and 1920x1080 in light and dark | [`layout.spec.ts`](e2e/tests/layout.spec.ts) |
+| **Honest benchmark** | Alternating repetitions, validity rules, verdict `INCONCLUSIVE` is never `PASS`, API CPU printed next to database CPU | [ADR 0005](docs/adr/0005-metodologia-do-benchmark.md), [`bench/`](bench) |
+
+## Quality evidence
+
+Counts from a local run on 30/11/2026 (the GitHub Actions workflows are written but have not been run on GitHub yet, see [Known limitations](#known-limitations)). Reproduce with the commands in the last column after `pnpm install --frozen-lockfile` (Node 22 and pnpm needed to develop; Docker needed for the integration and E2E layers).
+
+| Layer | Result | Command |
+| --- | --- | --- |
+| API unit | 111 tests, 8 files; domain coverage 93.7% statements, 95.3% lines | `pnpm --filter @pve/api run test:unit` |
+| Web unit | 427 tests, 36 files; domain and view models 99.7% of lines | `pnpm --filter @pve/web run test:unit` |
+| Bench unit | 97 tests, 7 files; statistics and report 100% of lines | `pnpm --filter @pve/bench run test:unit` |
+| API integration (real Postgres and Redis through Testcontainers) | 76 tests, 6 files | `pnpm --filter @pve/api run test:integration` |
+| Bench integration (harness, chaos scenarios against a simulated API) | 27 passed, 1 skipped, 4 files | `pnpm --filter @pve/bench run test:integration` |
+| API contract (OpenAPI) | 10 tests; Redocly lint valid | `pnpm exec redocly lint apps/api/openapi.yaml` and `pnpm --filter @pve/api run test:contract` |
+| k6 comparison logic | 10 tests | `node --test k6/test` |
+| End to end (Playwright, real stack) | 108 tests in 9 files, all passed (3.0 min); 2 more in `test:ops` (Grafana provisioning, Prometheus targets) | `pnpm --filter @pve/e2e run test` (stack running; `E2E_CHANNEL=chrome` to use an installed Chrome) |
+| Web bundle | initial JS 106.2 kB, CSS 5.4 kB gzip (budget 130 kB and 8 kB) | `pnpm --filter @pve/web build` |
+| Types and lint | `tsc --noEmit` in 4 packages; ESLint and Prettier | `pnpm -r run typecheck` and `pnpm run lint` |
+
+## Repository map
+
+```text
+apps/api/        Fastify API: REST, SSE gateway, Redis publisher and subscriber, metrics, migrations, OpenAPI
+apps/web/        React + Vite dashboard (app, features, ui, charts, domain, lib), nginx image
+bench/           Benchmark orchestrator and client harness (Node), report generator
+k6/              k6 scripts and the comparison table (run by command line in Docker)
+e2e/             Playwright specs, support code and the screenshot generator
+infra/           Compose stack, Prometheus rules, Grafana provisioning, Postgres init
+results/         Reference report (example-report.*); generated runs are not versioned
+scripts/         bench.sh (preflight and run), release notes
+docs/            Architecture, design, tests, security, operations, ADRs, evaluator guide
+compose.yaml     Root entry point: includes infra/docker-compose.yml
 ```
 
-If Docker is not running, `make bench` prints the missing prerequisite and exits with a non-zero code.
-
-## Results
-
-Measured with `make bench` (full profile, 3 alternating repetitions per mode, all valid) on a 16-core Intel i7-10700F with Docker Desktop (WSL2, 3.8 GiB RAM). Median values; full report in [`results/example-report.md`](results/example-report.md). They are valid for this hardware only: compare the ratios, not the absolute values.
-
-| Metric (steady state, 1,000 clients, 20 writes/s) | Polling 2 s | Events (SSE) | Source |
-| --- | --- | --- | --- |
-| Database queries/s | 520.6 | 20.5 | `pg_stat_statements` |
-| Database CPU (% of one core) | 17.6 | 2.4 | Docker Engine stats |
-| Open database connections (mean) | 7.7 | 3.5 | `pg_stat_activity` |
-| Delivery latency P95, write to client | 1,902 ms | 45 ms | harness, `updatedAt` timestamp |
-| API CPU (the cost moves here) | 42.4 | 90.5 | Docker Engine stats |
-
-**Verdicts:** database queries/s reduced by **96.1%** (target ≥ 90%, RNF-001: PASS) and events-mode P95 delivery latency of 45 ms (target < 200 ms, RNF-002: PASS). The measured reduction matches the formula below (96.2%).
-
-**What the numbers hide:** the API pays the fan-out cost. In events mode it used 90% of one core to hold 1,000 open streams, against 42% in polling mode. A single Node process is close to its limit at this size, which is why multi-instance and horizontal scaling are on the roadmap.
-
-**Back-of-the-envelope expectation (formula, not a measurement):** polling issues about `CLIENTS / POLL_INTERVAL` reads per
-second regardless of activity, so 1,000 clients at 2 s means about 500 reads/s plus the writes. In events mode steady-state
-reads are about zero and the database only sees the writes, so the expected reduction is close to `500 / (500 + 20)`, about 96%.
-The benchmark exists to check this, including what it hides: the API pays the fan-out cost.
-
-**Production context (anonymized):** in a real production case, replacing database polling with Redis Pub/Sub + SSE was
-reported at 99.9%. `[A DEFINIR: Léo]` which metric that figure refers to and its measurement period must be confirmed before this
-sentence is published. The laboratory does not promise the same number.
-
-The report always records the hardware and parameters used, and compares ratios between modes rather than absolute values (RISK-01).
-
-## Decisions
+## Decisions (ADRs)
 
 | ADR | Decision |
 | --- | --- |
 | [0001](docs/adr/0001-sse-vs-websocket.md) | SSE instead of WebSocket: one-way flow, plain HTTP, native reconnection |
 | [0002](docs/adr/0002-pubsub-vs-streams.md) | Redis Pub/Sub instead of Streams: simplicity; Streams is the path to durable replay |
 | [0003](docs/adr/0003-cursor-por-change-seq.md) | Monotonic `change_seq` cursor instead of timestamps |
-| [0004](docs/adr/0004-buffer-de-replay-no-gateway.md) | In-memory replay buffer in the gateway with a coverage floor |
-| [0005](docs/adr/0005-metodologia-do-benchmark.md) | Benchmark methodology: DB-side counting, same client harness for both modes |
-| [0006](docs/adr/0006-pg-direto-sem-orm-e-monorepo-pnpm.md) | Plain `pg` without ORM; pnpm monorepo |
+| [0004](docs/adr/0004-buffer-de-replay-no-gateway.md) | In-memory replay buffer in the gateway, with a coverage floor |
+| [0005](docs/adr/0005-metodologia-do-benchmark.md) | Benchmark methodology: counting inside the database, same client harness for both modes |
+| [0006](docs/adr/0006-pg-direto-sem-orm-e-monorepo-pnpm.md) | Plain `pg` without an ORM; pnpm monorepo |
+| [0007](docs/adr/0007-dashboard-de-telemetria-no-cliente.md) | Telemetry dashboard reads `/metrics` in the browser, with hand-written SVG charts |
+| [0008](docs/adr/0008-redesign-do-painel-tokens-e-css-modules.md) | Design tokens with CSS Modules; no Tailwind, no Radix |
+| [0009](docs/adr/0009-k6-como-servico-de-linha-de-comando.md) | k6 as a command-line service with a fixed script (a separate load-lab service was dropped) |
+| [0010](docs/adr/0010-execucao-por-qualquer-pessoa-compose-na-raiz.md) | Anyone can run it: root `compose.yaml`, no `make`, no `.env` |
+| [0011](docs/adr/0011-carga-de-demonstracao-no-navegador.md) | Demo load generated in the browser, with a client-side cap |
+| [0012](docs/adr/0012-rotulo-kind-nas-metricas.md) | `kind` label on database and HTTP metrics |
 
-Full documentation (Portuguese): [requirements](docs/01-visao-e-requisitos.md), [architecture](docs/02-arquitetura.md),
-[detailed design](docs/03-design-detalhado.md), [test strategy](docs/04-estrategia-de-testes.md),
-[security](docs/05-seguranca-e-ameacas.md), [observability](docs/06-observabilidade-e-operacao.md),
-[development guide](docs/07-guia-de-desenvolvimento.md), [roadmap and risks](docs/08-roadmap-e-riscos.md),
-[decision history](docs/governance/HISTORICO-E-DECISOES.md).
+Index with status and relations: [`docs/adr/README.md`](docs/adr/README.md).
 
 ## Known limitations
 
-- **No authentication and a single API instance.** Multi-instance behind a load balancer is on the roadmap; the design
-  already uses globally consistent event IDs so a second gateway does not break replay.
-- **Redis Pub/Sub is at-most-once.** An event published while a gateway is disconnected from Redis is lost. The gateway
-  detects the gap and tells clients to `reset` (reload the snapshot) instead of pretending nothing happened (RISK-02, ADR-0004).
-- **The replay window is short and in memory** (`SSE_REPLAY_WINDOW_SECONDS`, default 120). Outside it, clients reload the snapshot.
-- **Dual write.** Commit to Postgres and publish to Redis are not atomic; a crash in between loses one event until the next
-  resync. The transactional outbox that closes this gap is intentionally out of scope for v0.1.
-- **Local benchmarks vary between machines** (RISK-01). Compare ratios and read the hardware section of the report.
-- **The load harness shares the host with the system under test**, which adds contention (RISK-03); the report flags runs where the harness saturates.
-- WebSocket is discussed only in ADR-0001; there is no WebSocket implementation.
+- **No authentication and a single API instance.** Multi-instance behind a load balancer is on the roadmap; event ids are global (`change_seq`), so a second gateway does not break replay.
+- **Redis Pub/Sub is at-most-once.** An event published while a gateway is disconnected from Redis is lost. The gateway detects the gap and sends `reset`, so clients reload the snapshot (ADR 0004).
+- **The replay window is short and in memory** (`SSE_REPLAY_WINDOW_SECONDS`, default 120 s, at most `SSE_REPLAY_MAX_EVENTS` = 10,000). Outside it, clients reload the snapshot.
+- **Dual write.** The commit to Postgres and the publish to Redis are not atomic; a crash in between loses one event until the next resync. The transactional outbox that closes this gap is out of scope for v0.1.
+- **The API is the bottleneck of events mode** at 1,000 streams (about 90% of a core in the reference run).
+- **The benchmark shares a host with the system under test**, and numbers vary between machines. The report flags runs where the harness saturates; compare ratios.
+- **Event delivery is not measured by k6** (`n/d`); it comes from the screens and `make bench`.
+- **The built-in load has no server-side limit.** The cap (100 writes/s, one run, 8 requests in flight) is enforced by the browser, because the API has no rate limit. `/comparacao` runs both transports at once, so it doubles the load.
+- **On Docker Desktop (WSL2) cAdvisor does not expose container names**, so the Grafana "Container CPU" panel is empty on that platform; the CPU in the report comes from `docker stats` and the CPU on screen comes from `/metrics`.
+- **CI has not run on GitHub.** The workflows in `.github/workflows` (lint, typecheck, unit, integration, contract, build, E2E, bench-ci, security, CodeQL, release) are written and validated locally, but the hosting account has billing blocked, so they have never been executed there. There is no CI badge on purpose.
+- **The interface and the documentation beyond this README are in Portuguese.** WebSocket is discussed in ADR 0001 only; there is no WebSocket implementation.
 
 ## Roadmap
 
-- **v0.1.0**: both modes, load generator, provisioned Grafana, `make bench` with `results/report.md`, SSE reconnection with `Last-Event-ID`, CI with reduced bench, ADRs 0001 to 0006.
-- **v0.2**: two API instances behind a proxy, transactional outbox for publishing, nightly large benchmark in CI.
-- **v1.0**: optional Redis Streams replay backend, frozen API contract, report history and trend.
+- **Next:** run the workflows on GitHub and keep the results public.
+- **v0.2:** two API instances behind a proxy, transactional outbox for publishing, nightly large benchmark.
+- **v1.0:** optional Redis Streams replay backend, frozen API contract, report history and trend.
 
 Details and exit criteria: [`docs/08-roadmap-e-riscos.md`](docs/08-roadmap-e-riscos.md).
 
-## License
+## Documentation
+
+Start with the [documentation map](docs/README.md). If you are evaluating the work, read the [evaluator's guide](docs/09-guia-do-avaliador.md) (10 minutes). The rest, in Portuguese: [requirements](docs/01-visao-e-requisitos.md), [architecture](docs/02-arquitetura.md), [detailed design](docs/03-design-detalhado.md), [test strategy](docs/04-estrategia-de-testes.md), [security and threats](docs/05-seguranca-e-ameacas.md), [observability and operations](docs/06-observabilidade-e-operacao.md), [development guide](docs/07-guia-de-desenvolvimento.md), [roadmap and risks](docs/08-roadmap-e-riscos.md), [decision history](docs/governance/HISTORICO-E-DECISOES.md), [changelog](CHANGELOG.md).
+
+## Security
+
+This is a **local laboratory**: ports are bound to `127.0.0.1`, there is no authentication, and the development passwords in `compose.yaml` and `.env.example` are public on purpose (they protect nothing). Do not expose it to a network. Reporting a vulnerability: [`SECURITY.md`](SECURITY.md).
+
+## License and authorship
 
 MIT. Copyright (c) 2026 Leonardo Lima. See [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Built by Leonardo Lima.
+
+<sub>um sistema KREV</sub>

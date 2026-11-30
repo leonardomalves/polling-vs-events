@@ -3,7 +3,7 @@
 - **Status:** Aceita (30/11/2026)
 - **Data:** 30/11/2026
 - **Autor:** Leonardo Lima
-- **Relacionada a:** US-007, RF-013, RF-014, ADR 0007
+- **Relacionada a:** US-007, RF-013, RF-014, ADR 0007, ADR 0012
 
 ## Contexto
 

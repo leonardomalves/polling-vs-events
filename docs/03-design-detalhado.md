@@ -1,7 +1,8 @@
 # 03. Design detalhado
 
-Versão 0.1 (29/11/2026) · Autor: Leonardo Lima. Complementa [`02-arquitetura.md`](02-arquitetura.md). Os trechos de código são
-ilustrativos do contrato e do algoritmo; o código de produção seguirá o mesmo comportamento.
+Versão 0.2 (30/11/2026) · Autor: Leonardo Lima. Complementa [`02-arquitetura.md`](02-arquitetura.md). O contrato HTTP desta página espelha
+`apps/api/openapi.yaml` (a fonte única, validada no CI); os trechos de algoritmo são ilustrativos e o código de produção tem o mesmo comportamento.
+A versão 0.2 acrescenta o rótulo `kind` e o cabeçalho `x-pve-kind` (seções 2.2 e 7.9), os parâmetros do k6 (8.5) e a carga de demonstração do navegador (8.6).
 
 ## 1. Convenções
 
@@ -50,6 +51,15 @@ paths:
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: x-pve-kind
+          in: header
+          required: false
+          description: >
+            Declara que a leitura com `since` é uma ressincronização (RF-014). Só o valor `resync` é
+            reconhecido, e apenas junto com `since`; qualquer outro valor é ignorado e o `kind` da métrica
+            `http_requests_total` segue a regra derivada (`snapshot` sem `since`, `poll` com `since`).
+            Não altera a resposta.
+          schema: { type: string, enum: [resync] }
       responses:
         "200":
           description: Página de tickets
@@ -361,6 +371,20 @@ Content-Type: application/problem+json
 
 {"type":"urn:pve:error:invalid_transition","title":"Transição de status inválida","status":409,
  "detail":"closed não pode ir para open","code":"invalid_transition","requestId":"7f3c..."}
+```
+
+### 2.2 Cabeçalho `x-pve-kind` e CORS
+
+`GET /tickets?since=<cursor>` aceita o cabeçalho opcional `x-pve-kind: resync`. Ele existe para que o servidor conte à parte as releituras de recuperação (o cliente de eventos
+as faz de forma rara, ver 7.8) sem confundi-las com polling. Regras (ADR 0012, RN-011):
+
+- Só o valor `resync` é reconhecido, e só em `GET /tickets` **com** `since`. Qualquer outro valor, ou o cabeçalho em outra rota, é ignorado: a resposta não muda e o `kind` segue a regra derivada.
+- O cabeçalho não é obrigatório e nenhum cliente depende dele; o k6 e o harness do bench não o enviam.
+- Como é um cabeçalho personalizado, o navegador faz preflight: o CORS da API lista `X-Pve-Kind` em `allowedHeaders` (junto de `Content-Type`, `Last-Event-ID` e `X-Request-Id`). Origens fora de `CORS_ORIGINS` continuam sem cabeçalhos CORS (IT-015).
+
+```http
+GET /tickets?since=951 HTTP/1.1
+x-pve-kind: resync
 ```
 
 ## 3. Códigos de erro
@@ -733,6 +757,24 @@ se VITE_EVENTS_RESYNC_SECONDS > 0: a cada N s, GET /tickets?since=ultimoCursor e
 `aplicar(ticket)`: se não há ticket local com o `id`, ou `ticket.version` > local, grava; senão ignora. É a única regra que
 torna duplicata, reordenação e sobreposição inofensivas.
 
+### 7.9 Rótulo `kind` (RF-014, ADR 0012)
+
+`kind` classifica cada requisição HTTP e cada query numa **lista fechada** (`apps/api/src/observability/kind.ts`), o que mantém a cardinalidade das métricas limitada (RN-011):
+
+| Valor | Significado |
+| --- | --- |
+| `snapshot` | Leitura inicial: `GET /tickets` sem `since` |
+| `poll` | Leitura periódica: `GET /tickets?since=` sem o cabeçalho `resync` |
+| `resync` | Releitura de recuperação: `GET /tickets?since=` com `x-pve-kind: resync`. **Só existe em HTTP** |
+| `write` | `POST /tickets` e `PATCH /tickets/{id}`; no banco, também a sonda do `PATCH` |
+| `other` | Todo o resto (`GET /tickets/{id}`, `/stream`, `/healthz`, `/readyz`, `/metrics`, `cursor.current`) |
+
+Regra HTTP (`deriveHttpKind`): `POST` e `PATCH` em `/tickets` ou `/tickets/:id` são `write`; `GET /tickets` é `snapshot` sem `since` e, com `since`, é `resync` se o cabeçalho for exatamente `resync`, senão `poll`; o resto é `other`. O `kind` usa o padrão da rota (`/tickets/:id`), não o caminho real.
+
+Regra no banco (`dbKindFor`, por nome da consulta da 7.1): `tickets.snapshot` é `snapshot`; `tickets.list_since` é `poll`; `tickets.insert`, `tickets.update` e `tickets.update_probe` são `write`; qualquer outro nome é `other`. No banco **não há `resync`**: a query de uma releitura é a mesma do polling, só o HTTP distingue. A sonda do `PATCH` (`tickets.update_probe`) é um `SELECT` (`op="read"`) emitido em nome de uma escrita, por isso a série `{op="read", kind="write"}` existe; as combinações de `op` e `kind` são semeadas com zero na partida.
+
+Métricas que carregam o rótulo: `db_queries_total{op,kind}`, `http_requests_total{method,route,status,kind}` e `http_request_duration_seconds{method,route,status,kind}`. A soma sem `kind` é igual à de antes do rótulo (IT-015 verifica que os totais por `op` não mudaram).
+
 ## 8. Configuração por variáveis de ambiente
 
 Todas têm padrão; valores inválidos fazem o processo falhar na partida com mensagem objetiva (UT-020). O arquivo `.env.example` replica esta tabela.
@@ -781,6 +823,8 @@ Dimensionamento do buffer: com 20 escritas/s e janela de 120 s o buffer guarda c
 | `VITE_SNAPSHOT_LIMIT` | `100` | 1 a 500 | `limit` do snapshot inicial |
 | `VITE_TELEMETRY_INTERVAL_MS` | `2000` | 500 a 60000 | Intervalo de coleta de `/metrics` do dashboard `/telemetry`; inválido volta a 2000 com aviso no console |
 
+Origem e leitura: as variáveis são lidas em tempo de **build** do Vite (`apps/web/src/lib/config.ts` e `apps/web/src/domain/config.ts`, com os avisos no console) e entram na imagem como `ARG` e `ENV` do `apps/web/Dockerfile`, com os padrões da tabela. O `infra/docker-compose.yml` repassa `VITE_POLLING_INTERVAL_MS`, `VITE_EVENTS_RESYNC_SECONDS`, `VITE_RESET_JITTER_MS` e `VITE_TELEMETRY_INTERVAL_MS` (com `:-` e os mesmos padrões, então não é preciso `.env`) e fixa `VITE_API_BASE_URL=http://localhost:3000`; `VITE_SNAPSHOT_LIMIT` só tem o padrão do `Dockerfile`. Mudar uma delas exige reconstruir a imagem do `web` (`docker compose up -d --build --wait`). Se `VITE_API_BASE_URL` mudar, o `connect-src` do CSP no `nginx.conf` precisa acompanhar (`05`).
+
 ### 8.3 Benchmark (`bench`)
 
 | Variável | Padrão | Faixa | Descrição |
@@ -823,6 +867,106 @@ Dimensionamento do buffer: com 20 escritas/s e janela de 120 s o buffer guarda c
 | `BENCH_ENFORCE` | `true` |
 | `BENCH_MIN_REDUCTION_PCT` | `85` (alvo de CI, a calibrar; a fórmula prevê cerca de 91%) |
 | `BENCH_MAX_P95_MS` | `500` (alvo de CI com runner compartilhado, a calibrar) |
+
+### 8.5 Teste de carga k6 (`k6/`, ADR 0009)
+
+O teste de carga indicativo é **um único script fixo**, `k6/scenarios/compare.js`, executado nos dois modos; só `MODE` e os parâmetros numéricos mudam. É a ferramenta de "qualquer pessoa executa com Docker"; a referência continua sendo o `make bench` (seção 9, ADR 0005), que usa harness próprio, `pg_stat_statements` e relatório com repetições alternadas.
+
+Os parâmetros são lidos de variáveis de ambiente por `k6/lib/params.js` (função pura, testada em K6-001 e K6-002). Valores fora da faixa **abortam o teste antes de qualquer requisição**, listando todos os problemas de uma vez.
+
+| Variável | Padrão | Faixa | Descrição |
+| --- | --- | --- | --- |
+| `MODE` | (sem padrão) | `polling`, `events` | Obrigatória no `compare.js`; o `compare.sh` a define em cada rodada |
+| `CLIENTS` | `100` | 1 a 2000 | VUs de polling, ou conexões SSE mantidas abertas |
+| `WRITES_PER_SECOND` | `10` | 1 a 100 | Taxa constante de chegada de escritas (`constant-arrival-rate`) |
+| `DURATION_SECONDS` | `30` | 10 a 300 | Janela de medição |
+| `POLL_INTERVAL_MS` | `2000` | 500 a 10000 | Intervalo de polling, com atraso inicial uniforme por cliente |
+| `RAMP_SECONDS` | `10` | 1 a 600 | Rampa mínima; efetiva = `max(RAMP_SECONDS, CLIENTS ÷ 200)`, arredondada para cima |
+| `WARMUP_SECONDS` | `15` | 5 a 600 | Aquecimento descartado; efetivo = `max(WARMUP_SECONDS, rampa efetiva + 5)` |
+| `SEED_TICKETS` | `50` | 1 a 500 | Tickets que devem existir para os `PATCH` (o `setup` cria o que faltar) |
+| `WRITE_MIX_CREATE_PCT` | `70` | 0 a 100 | Percentual de `POST`; o resto é `PATCH` de `priority` ou `description` (sem transição de status, logo sem 409) |
+| `API_URL` | `http://api:3000` | `http(s)://host[:porta]` | API vista da rede do Compose |
+| `OUT_FILE` | `/results/k6/<modo>-<carimbo>.json` | `/results/k6/<nome>.json` ou `/tmp/<nome>.json` | Onde gravar o registro da rodada |
+
+Duração total de uma rodada = aquecimento efetivo + `DURATION_SECONDS`; a janela medida começa depois do aquecimento. Todos os valores numéricos são inteiros decimais de até 9 dígitos, o que recusa decimais, sinais e notação científica.
+
+Variáveis do Compose (`infra/docker-compose.yml`, perfil `tools`):
+
+| Serviço | Entrypoint | Variáveis e padrões |
+| --- | --- | --- |
+| `k6` | `k6` (use `run /scripts/scenarios/compare.js -e MODE=...`) | `API_URL=http://api:3000`, `K6_NO_USAGE_REPORT=true`, `HOME=/tmp`; os parâmetros vão por `-e` |
+| `k6-compare` | `/bin/sh /scripts/compare.sh` | As mesmas, mais `CLIENTS`, `WRITES_PER_SECOND`, `DURATION_SECONDS`, `POLL_INTERVAL_MS`, `RAMP_SECONDS`, `WARMUP_SECONDS`, `SEED_TICKETS` e `WRITE_MIX_CREATE_PCT`, com `${VAR:-padrão}` e os padrões da tabela acima |
+
+Ambos usam a imagem `grafana/k6:${K6_VERSION:-0.54.0}`, montam `../k6` em `/scripts` **somente leitura** e `../results` em `/results`, rodam como `${K6_UID:-1000}:${K6_GID:-1000}` com `read_only: true`, `tmpfs` em `/tmp`, `cap_drop: [ALL]` e `no-new-privileges`, e dependem da API saudável. `K6_UID` e `K6_GID` devem ser o dono de `./results` no host (em Linux); em Docker Desktop o padrão basta.
+
+Atenção a um acoplamento: `CLIENTS`, `WRITES_PER_SECOND`, `POLL_INTERVAL_MS`, `DURATION_SECONDS`, `WARMUP_SECONDS` e `RAMP_SECONDS` têm os mesmos nomes das variáveis do benchmark (8.3). O `.env.example` as deixa vazias (valem os padrões acima, que são menores que os do bench); quem definir `CLIENTS=1000` no `.env` para o `make bench` também muda o `k6-compare`, e as faixas de segurança do k6 (por exemplo, `CLIENTS` até 2000) continuam valendo.
+
+#### Fluxo do `k6-compare`
+
+```mermaid
+flowchart TD
+  A["docker compose run --rm k6-compare"] --> B["compare.sh: para cada modo, polling e depois events"]
+  B --> C{"parâmetros válidos?"}
+  C -- não --> X1["aborta antes de qualquer requisição<br/>cada parâmetro com a faixa permitida"]
+  C -- sim --> D["setup: lê /metrics e a lista de tickets<br/>cria os que faltam até SEED_TICKETS"]
+  D -- "/metrics não respondeu 200" --> X2["a API está no ar?<br/>a rodada falha, sem comparação"]
+  D --> E["três cenários em paralelo:<br/>escritores, clientes e observador"]
+  E --> F["o observador mede deltas de /metrics<br/>do fim do aquecimento até o fim"]
+  F --> G["grava results/k6/modo-carimbo.json"]
+  G --> H{"código de saída do k6"}
+  H -- "0, ou 99 (limiar violado)" --> I{"era a rodada de polling?"}
+  H -- "qualquer outro" --> X3["a rodada falhou<br/>nenhuma comparação é gerada"]
+  I -- sim --> J["pausa de 3 s e rodada events"]
+  J --> B
+  I -- não --> K["table.js lê os dois registros<br/>imprime a tabela e grava compare-carimbo.json"]
+```
+
+#### Cenários de uma rodada
+
+| Cenário | Executor | O que faz |
+| --- | --- | --- |
+| `writers` | `constant-arrival-rate` a `WRITES_PER_SECOND` por segundo, por toda a rodada | `POST /tickets` com probabilidade `WRITE_MIX_CREATE_PCT`%; senão `PATCH` de `priority` ou `description` num ticket sorteado do conjunto semeado; VUs pré-alocados `max(10, ⌈taxa ÷ 2⌉)`, máximo `max(50, 4 × taxa)` |
+| `clients` (polling) | `ramping-vus`, sobe até `CLIENTS` na rampa efetiva e mantém | Carrega o snapshot, espera um atraso inicial uniforme em `[0, POLL_INTERVAL_MS)` e chama `GET /tickets?since=` a cada intervalo (sem rajada de recuperação se atrasar); repete enquanto `hasMore` |
+| `clients` (eventos) | idem | Carrega o snapshot e mantém `GET /stream?lastEventId=<cursor>` aberto até o fim, com `timeout` igual ao tempo restante e `responseType: 'none'`; o timeout esperado não conta como falha |
+| `observer` | 1 VU, 1 iteração | Espera o fim do aquecimento, lê `/metrics`, repete a cada 1 s até o fim e calcula o delta entre a primeira e a última leitura |
+
+Limiares do k6: `http_req_failed{kind:api}` com taxa < 1%; `write_duration` p95 < 1000 ms; `dropped_iterations` ≤ 1% das escritas planejadas. Violar um limiar faz o k6 sair com código 99; o `compare.sh` aceita 0 e 99 (a rodada registra a própria validade) e interrompe nos demais.
+
+#### O que cada rodada mede
+
+| Grandeza | Fonte | Observação |
+| --- | --- | --- |
+| Queries/s no banco (total, leitura, escrita e por `kind`) | Delta de `db_queries_total` ÷ duração real da janela | Vê a API inteira, inclusive o tráfego de outros clientes na janela |
+| Requisições HTTP/s (total e por `kind`) | Delta de `http_requests_total` | Inclui as leituras de `/metrics` do próprio observador (`kind=other`) |
+| CPU da API | Delta de `process_cpu_seconds_total` ÷ janela, em % de um núcleo | Só o processo da API |
+| Conexões SSE (mínimo e pico) | `sse_clients_connected` menos a linha de base do `setup` | As últimas leituras ficam de fora (disputa com o fechamento dos fluxos pelo k6) |
+| Lag da difusão no servidor (p95) | Quantil por interpolação do delta do histograma `sse_event_lag_seconds` | É o lag no servidor, **não** a entrega ao cliente |
+| Entrega p50, p95 e p99 | `Date.now() − updatedAt` de cada item novo recebido na janela | **Só no polling.** No modo eventos o k6 não lê o fluxo SSE evento a evento (sem extensão, AD-02) e o resultado é `n/d`, com nota |
+| Escritas planejadas × emitidas, p95 de escrita | Contadores e tendência do k6 | |
+
+Registro da rodada (`results/k6/<modo>-<carimbo>.json`, `schemaVersion: 1`): `indicative: true`, `note` ("indicativo; a medição de referência é o make bench"), `mode`, `startedAt`, `params` (com rampa e aquecimento efetivos), `window.seconds`, `valid`, `invalidReasons`, `db`, `http`, `api.cpuPercent`, `sse`, `writer`, `delivery` (`measurable` e percentis, ou a nota), `clients` e `thresholdsFailed`. O `compare-<carimbo>.json` reúne as duas rodadas, a redução e a expectativa teórica.
+
+Validade da rodada (RN-010, mesmos limiares do ADR 0005): clientes conectados ≥ 99% do alvo (no polling conta clientes que carregaram o snapshot; em eventos, o mínimo de conexões SSE na janela); escritas emitidas ≥ 99% das planejadas; 5xx e requisições com falha ≤ 0,5%; nenhum reinício de contador da API; janela de medição não vazia. Uma rodada inválida **não** é escondida: aparece com o motivo na tabela e no JSON.
+
+Redução impressa: `(1 − queries/s eventos ÷ queries/s polling) × 100`, com a expectativa teórica `C/T ÷ (C/T + W)` ao lado como contexto.
+
+### 8.6 Carga de demonstração do navegador (US-008, ADR 0011)
+
+O controle "Gerar carga" usa o domínio puro `apps/web/src/domain/demoLoad.ts` (sem I/O: relógio e aleatoriedade injetados) e o hook `apps/web/src/lib/useDemoLoad.ts`. As constantes são exportadas e testadas (UT-091 a UT-098):
+
+| Constante | Valor | Significado |
+| --- | --- | --- |
+| `MAX_RATE_PER_SECOND` | 100 | Teto da taxa efetiva, em escritas por segundo (a API não tem limite de taxa; o limite fica no cliente) |
+| `MIN_CUSTOM_RATE` | 1 | Mínimo da taxa personalizada; a entrada aceita só inteiros de 1 a 100 (até 4 dígitos, sem decimais, sinais ou espaços) |
+| Intensidades | Leve 2/s, Normal 5/s (padrão), Alta 15/s | Predefinições; "Personalizado" abre o campo numérico |
+| `MAX_DURATION_MS` | 60000 | Teto de uma execução; ao fim, a carga para sozinha |
+| `MAX_IN_FLIGHT` | 8 | Requisições abertas ao mesmo tempo; a escrita devida acima disso é descartada e contada, não enfileirada |
+| `MAX_CONSECUTIVE_ERRORS` | 3 | Falhas seguidas (rede ou 5xx) que encerram a execução; um 4xx não é falha do servidor e não conta |
+| `POST_SHARE` | 0,7 | Fatia de `POST`; o resto é `PATCH` de `priority` ou `description` (50% cada), só em tickets criados na própria execução; sem ticket criado, a escrita vira `POST` |
+
+Ritmo: a cada tique de 50 ms o planejador calcula quantas escritas já eram devidas (`⌊t × taxa⌋ + 1 − emitidas`), sem acumular rajada. Motivos de término: `finished`, `stopped` (botão ou taxa zero), `errors`, `hidden` (aba oculta) e `unmounted`. O resumo diz quantas escritas foram enviadas, quantas falharam e quantas foram descartadas por lentidão.
+
+As escritas usam `fetch` direto para a API, **não** o cliente HTTP contado do painel; por isso não entram nos contadores de polling e eventos de `/comparacao` (US-008-CA-04, verificado em E2E-008c). Não há `style` em linha (CSP).
 
 ## 9. Metodologia do benchmark (ADR 0005)
 

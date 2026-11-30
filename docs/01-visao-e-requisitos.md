@@ -1,6 +1,9 @@
 # 01. Visão e requisitos
 
-Versão 0.1 (29/11/2026) · Autor: Leonardo Lima · Estado: pronto para implementar, com as lacunas da seção 12 registradas.
+Versão 0.2 (30/11/2026) · Autor: Leonardo Lima · Estado: v0.1.0 implementada e coberta por testes; publicação pública pendente (seção 12 e `08-roadmap-e-riscos.md`).
+
+Esta é a especificação do que o laboratório faz e por quê. Cada requisito tem um ID estável, cada história tem critérios de aceite verificáveis e a matriz da seção 11 liga requisito, história,
+teste e componente. O catálogo de testes e as contagens reais estão em [`04-estrategia-de-testes.md`](04-estrategia-de-testes.md); o contrato e os parâmetros, em [`03-design-detalhado.md`](03-design-detalhado.md).
 
 ## 1. Contexto
 
@@ -17,13 +20,22 @@ o **mesmo painel implementado duas vezes** e um **benchmark reproduzível** que 
 O projeto não é um produto; é uma peça de evidência de decisão de arquitetura. Por isso a honestidade metodológica (o que se
 mede, como, em qual hardware, com qual variabilidade) pesa tanto quanto o código.
 
+```mermaid
+flowchart LR
+  P["Polling<br/>cada aba consulta o banco a cada T s"] -->|"carga no banco = C/T + W"| D[("PostgreSQL")]
+  E["Eventos<br/>Redis Pub/Sub + SSE"] -->|"carga no banco = W (só escritas)"| D
+  D --> M["Evidência<br/>make bench, k6-compare, painel"]
+```
+
+Legenda: C é o número de clientes, T o intervalo de polling e W as escritas por segundo. A expectativa teórica `C/T ÷ (C/T + W)` é impressa como contexto, nunca como resultado (RN-009).
+
 ## 2. Objetivos
 
 | ID | Objetivo | Indicador de sucesso |
 | --- | --- | --- |
 | OBJ-01 | Demonstrar, com números gerados pelo próprio repositório, a redução de queries e de latência ao migrar de polling para Redis Pub/Sub + SSE. | `results/report.md` com a comparação; RNF-001 e RNF-002 avaliados como PASS ou FAIL, sem ajuste manual. |
 | OBJ-02 | Garantir reprodutibilidade e honestidade metodológica: qualquer pessoa reproduz o benchmark só com Docker, e o relatório declara hardware, parâmetros e variabilidade. (Objetivo deste repositório, acrescentado pela documentação.) | RNF-003 verificado no CI; relatório com seção de hardware e intervalo min-máx entre repetições. |
-| OBJ-03 | Documentar as decisões de arquitetura com alternativas descartadas e consequências, para que um avaliador julgue o raciocínio sem ler o código. (Idem.) | ≥ 2 ADRs exigidos pelo padrão comum; este dossiê entrega 6. |
+| OBJ-03 | Documentar as decisões de arquitetura com alternativas descartadas e consequências, para que um avaliador julgue o raciocínio sem ler o código. (Idem.) | ≥ 2 ADRs exigidos pelo padrão comum; o repositório entrega 12 (`adr/README.md`). |
 
 Os IDs OBJ-02 e OBJ-03 valem apenas dentro deste repositório; no portfólio, OBJ-02 pertence a outro projeto.
 
@@ -31,32 +43,36 @@ Os IDs OBJ-02 e OBJ-03 valem apenas dentro deste repositório; no portfólio, OB
 
 ### 3.1 Dentro
 
-- Dois modos do mesmo painel: `/polling` (modo A) e `/events` (modo B).
+- Dois modos do mesmo painel: `/polling` (modo A) e `/events` (modo B), mais a tela `/comparacao` (os dois lado a lado) e o dashboard `/telemetry`.
 - API REST de tickets (criar, alterar, listar por cursor) e gateway SSE com reconexão por `Last-Event-ID`.
-- Gerador de carga: N clientes abertos simulados e M escritas por segundo.
-- Dashboards Grafana provisionados (queries/s, CPU, P95, conexões abertas) e métricas Prometheus.
-- `make bench`, que gera `results/report.md` com tabela comparativa, parâmetros e hardware.
-- Benchmark reduzido no CI.
-- Documentação: este dossiê e os ADRs.
+- Benchmark de referência (`make bench`): harness de clientes simulados e escritas por segundo, com relatório.
+- Teste de carga k6 de script fixo, igual nos dois modos, executado só com Docker (`docker compose run --rm k6-compare`), com resultado indicativo.
+- Carga de demonstração iniciada pelo usuário no próprio painel (botão "Gerar carga").
+- Dashboards Grafana provisionados (queries/s, CPU, P95, conexões abertas) e métricas Prometheus, com o rótulo `kind` por tipo de requisição.
+- `compose.yaml` na raiz: a stack sobe com `docker compose up -d --build --wait`, sem `make` e sem `.env`.
+- Benchmark reduzido no CI e documentação (este dossiê e os ADRs).
 
 ### 3.2 Fora
 
 | Item | Tratamento |
 | --- | --- |
-| Autenticação e autorização | Fora. O laboratório não tem usuários; ver `docs/05-seguranca-e-ameacas.md` para a postura de segurança compensatória. |
+| Autenticação e autorização | Fora. O laboratório não tem usuários; ver `05-seguranca-e-ameacas.md` para a postura de segurança compensatória. |
 | Multi-instância com balanceador | Roadmap (v0.2). O desenho já prepara IDs globais de evento. |
 | WebSocket | Fora da implementação; citado só no ADR 0001. |
 | Outbox transacional, idempotência de escrita (`Idempotency-Key`) | Fora (dívida técnica registrada; v0.2). |
 | Persistência durável de eventos (replay após reinício) | Fora; Redis Streams é a evolução (ADR 0002). |
 | Dados pessoais reais | Fora. Os tickets são sintéticos. |
+| Serviço que executa processos a pedido do navegador (`loadlab`) e a tela `/carga` | **Cancelado em 30/11/2026** pelo dono do projeto (ADR 0009): mais um serviço e mais uma tela a manter, com superfície de ataque maior que a do k6 em linha de comando. |
+| k6 compilado com extensão de terceiros (`xk6-sse`) | Fora, **não autorizado** pelo dono. Sem ele, a entrega por evento no modo eventos não é medida pelo k6 (RF-016, AD-02). |
+| Medição de referência pela tela ou pelo k6 | Fora: a referência é o `make bench`; k6 e painel são indicativos (RN-009). |
 
 ## 4. Stakeholders
 
 | Parte | Interesse | Como é atendida |
 | --- | --- | --- |
-| Avaliador técnico (CTO, staff engineer, recrutador técnico) | Julgar o ganho e a qualidade do raciocínio sem ler o código. | `README`, `results/report.md`, ADRs. Persona de US-001. |
+| Avaliador técnico (CTO, staff engineer, recrutador técnico) | Julgar o ganho e a qualidade do raciocínio sem ler o código. | `README`, `/comparacao`, `results/example-report.md`, ADRs. Personas de US-001, US-007 e US-008. |
 | Operador do painel (persona de negócio) | Ver tickets novos assim que são criados. | Modo `/events`. Persona de US-002. |
-| Engenheiro de plataforma ou SRE | Observar o banco e operar o gateway sob carga. | Grafana provisionado, métricas, runbooks. Personas de US-003 e US-005. |
+| Engenheiro de plataforma ou SRE | Observar o banco e operar o gateway sob carga. | Grafana provisionado, `/telemetry`, métricas, runbooks, k6. Personas de US-003, US-005, US-006 e US-009. |
 | Contribuidor open source | Rodar, entender e estender. | `CONTRIBUTING.md`, guia de desenvolvimento. |
 | Autor e mantenedor (Leonardo Lima) | Peça de portfólio reproduzível, fixada no perfil. | DoD transversal, SemVer, `v0.1.0`. |
 
@@ -75,7 +91,12 @@ Os IDs OBJ-02 e OBJ-03 valem apenas dentro deste repositório; no portfólio, OB
 | Piso de cobertura (`coverageFloorId`) | Maior ID de evento que o gateway não garante ter no buffer. Reconexão com cursor abaixo do piso recebe `reset`. |
 | `reset` | Evento SSE que manda o cliente recarregar o snapshot em vez de confiar em replay. |
 | Snapshot | `GET /tickets` sem `since`: os tickets mais recentes mais o cursor para continuar. |
+| `kind` | Rótulo de baixa cardinalidade (`snapshot`, `poll`, `resync`, `write`, `other`) que classifica uma requisição HTTP ou uma query (RF-014, ADR 0012). |
 | Harness | Programa do `bench/` que simula clientes abertos e coleta latência e recursos. |
+| Rodada (k6) | Uma execução de `k6/scenarios/compare.js` em um modo, com rampa, aquecimento descartado e janela de medição; produz um JSON em `results/k6/`. |
+| `k6-compare` | Serviço do Compose (perfil `tools`) que executa uma rodada em polling, outra em eventos, e imprime a tabela comparativa. |
+| Carga de demonstração | Escritas reais geradas pelo navegador a pedido do usuário (US-008, ADR 0011); não é medição. |
+| Indicativo | Rótulo de todo número do k6 e do painel: vale para aquele hardware e aquela execução; a referência é o `make bench`. |
 | Regime estável | Janela de medição após o aquecimento, sem ramp-up de conexões. |
 | Redução | `(1 − queries/s eventos ÷ queries/s polling) × 100`, no regime estável. |
 
@@ -85,16 +106,19 @@ Os IDs OBJ-02 e OBJ-03 valem apenas dentro deste repositório; no portfólio, OB
 | --- | --- |
 | RN-001 | Cada criação ou alteração de ticket recebe um `change_seq` novo e gera exatamente um evento cujo `id` é esse `change_seq`. |
 | RN-002 | O cliente aplica um evento ou item de lista apenas se a `version` recebida for maior que a que ele já tem para aquele `id` de ticket (idempotência). |
-| RN-003 | Os dois modos são comparados com os mesmos parâmetros: número de clientes, escritas por segundo, duração, hardware e seed de dados. |
+| RN-003 | Os dois modos são comparados com os mesmos parâmetros: número de clientes, escritas por segundo, duração, hardware e seed de dados. No k6, o mesmo script, só `MODE` muda. |
 | RN-004 | O relatório compara razões entre modos; valores absolutos só valem para o hardware declarado (RISK-01). |
 | RN-005 | O replay só ocorre dentro da janela de retenção. Fora dela, ou após qualquer lacuna conhecida de assinatura, o gateway responde com `reset`. |
 | RN-006 | No modo eventos, o banco é lido apenas no carregamento inicial (snapshot) e após um `reset`; nenhuma leitura periódica. |
 | RN-007 | Transições de status válidas: `open → in_progress`, `open → closed`, `in_progress → resolved`, `in_progress → open`, `in_progress → closed`, `resolved → closed`, `resolved → open`. `closed` é terminal. |
 | RN-008 | Uma execução do benchmark é inválida (e marcada como tal no relatório) se menos de 99% dos clientes estiverem conectados no regime estável ou se mais de 1% das escritas planejadas não forem emitidas. |
+| RN-009 | Nenhum número é inventado: sem medição, a interface e os relatórios mostram "sem dados" ou "n/d". Expectativa teórica aparece rotulada como tal, e todo resultado do k6 e do painel é rotulado como indicativo. |
+| RN-010 | Uma rodada do k6 é válida somente se: clientes conectados ≥ 99% do alvo; escritas emitidas ≥ 99% das planejadas; respostas 5xx e requisições com falha ≤ 0,5%; nenhum contador da API reiniciou na janela. Rodada inválida informa o motivo. |
+| RN-011 | O rótulo `kind` só assume valores de uma lista fechada; qualquer outro valor de entrada é ignorado. Só `resync` pode vir do cliente (cabeçalho `x-pve-kind`) e apenas em `GET /tickets` com `since`. |
 
 ## 7. Requisitos funcionais
 
-IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais foram acrescentados por esta documentação.
+IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais foram acrescentados por esta documentação ou por pedidos posteriores do dono do projeto (coluna Origem).
 
 | ID | Requisito | Prioridade | Origem |
 | --- | --- | --- | --- |
@@ -109,28 +133,48 @@ IDs RF-001 a RF-004 e RNF-001 a RNF-003 vêm do dossiê original. Os demais fora
 | RF-009 | Se o limite de conexões SSE ou o limite de buffer por cliente for excedido, então o gateway deve recusar a conexão com 503 (`Retry-After`) ou desconectar o cliente lento, sem afetar os demais. | Should | Novo |
 | RF-010 | A API deve expor `GET /healthz`, `GET /readyz` e `GET /metrics` (formato de exposição Prometheus). | Must | Novo |
 | RF-011 | O cliente deve ignorar eventos repetidos ou antigos, comparando `version` por ticket, de modo que a lista nunca duplique. | Must | Novo (do dossiê: US-002-CA-03) |
-| RF-012 | O front deve oferecer a rota `/telemetry` com placares e gráficos dos sinais de ouro (tráfego, latência, erros, saturação), a partir de `GET /metrics`, com os limiares de `infra/prometheus/alerts.yml` e alternativa acessível em tabela. | Should | Novo (pedido de 30/11/2026) |
-| RF-013 | O front deve apresentar polling e eventos lado a lado em `/comparacao`, com KPIs hierarquizados, tabela compacta com rolagem interna e referência do benchmark, e as quatro rotas devem caber na primeira dobra em 1440x900 e 1920x1080. | Must | Novo (pedido de 30/11/2026) |
-| RF-014 | A API deve rotular `db_queries_total` e `http_requests_total` com `kind` (`snapshot`, `poll`, `resync`, `write`, `other`), de baixa cardinalidade, para medir o custo por tipo de requisição no servidor. | Should | Novo |
+| RF-012 | O front deve oferecer a rota `/telemetry` com indicadores, fluxo do evento e gráficos dos sinais de ouro (tráfego, latência, erros, saturação), a partir de `GET /metrics`, com os limiares de `infra/prometheus/alerts.yml` e alternativa acessível em tabela (ADR 0007). | Should | Pedido de 30/11/2026 |
+| RF-013 | O front deve apresentar polling e eventos lado a lado em `/comparacao` (página inicial), com KPIs hierarquizados, tabela compacta com rolagem interna e o cartão de referência do benchmark, e as quatro rotas devem caber na primeira dobra em 1440x900 e 1920x1080 (ADR 0008). | Must | Pedido de 30/11/2026 |
+| RF-014 | A API deve rotular `db_queries_total`, `http_requests_total` e `http_request_duration_seconds` com `kind` (`snapshot`, `poll`, `resync`, `write`, `other`), de baixa cardinalidade, aceitar o cabeçalho opcional `x-pve-kind: resync` em `GET /tickets?since=` (liberado no CORS) e documentá-lo no OpenAPI (ADR 0012). No banco, `resync` não existe: só o HTTP o distingue. | Should | Novo (ADR 0008) |
+| RF-015 | O painel deve oferecer, em `/telemetry` e `/comparacao`, o controle "Gerar carga": escritas reais iniciadas só pelo usuário, nas intensidades Leve (2/s), Normal (5/s), Alta (15/s) ou Personalizado (inteiro de 1 a 100 escritas/s), por no máximo 60 s, uma execução por vez, no máximo 8 requisições em voo, parada após 3 erros seguidos ou aba oculta, cancelamento imediato e requisições fora dos contadores dos painéis (ADR 0011). | Could | Pedido de 30/11/2026 |
+| RF-016 | O sistema deve oferecer um teste de carga k6 de script fixo (`k6/scenarios/compare.js`), idêntico em polling e em eventos (só parâmetros quantitativos mudam, dentro de faixas seguras), executado só com Docker: o serviço `k6` roda uma rodada em um modo e o serviço `k6-compare` roda polling e depois eventos, imprime a tabela lado a lado e grava JSON em `results/k6/`. A carga no banco e na API é medida por deltas de `GET /metrics`; a entrega é medida só no polling (no modo eventos, "n/d"); todo resultado é rotulado como indicativo (ADR 0009). | Must | Pedido de 30/11/2026 (reescopado) |
+| RF-017 | O repositório deve subir com `docker compose up -d --build --wait` na raiz, sem `make` e sem `.env`, e expor o k6 como serviço de linha de comando no perfil `tools` (`docker compose run --rm k6`) (ADR 0010). | Must | Pedido de 30/11/2026 |
 
 ## 8. Requisitos não funcionais
 
 | ID | Requisito | Verificação | Prioridade | Origem |
 | --- | --- | --- | --- | --- |
-| RNF-001 | Desempenho: com 1.000 clientes e 20 escritas/s, o modo eventos deve reduzir as queries/s no banco em ≥ 90% frente ao polling de 2 s. | `make bench` (LT-004) | Must | Dossiê |
-| RNF-002 | Latência: P95 entre a escrita e a chegada no cliente < 200 ms no modo eventos, em máquina local. | Harness + `updatedAt` no payload (LT-005) | Should | Dossiê |
-| RNF-003 | Reprodutibilidade: o benchmark roda em máquina limpa só com Docker. | CI executa um bench reduzido (LT-001) | Must | Dossiê |
-| RNF-004 | Segurança do laboratório: portas publicadas só em `127.0.0.1`, sem segredos reais no repositório, limite de corpo de requisição, CORS restrito a origens declaradas. | ST-001 a ST-009 | Must | Novo |
-| RNF-005 | Observabilidade: toda a API instrumentada com as métricas do catálogo (`docs/06`), logs estruturados em JSON com `requestId`. | IT-011, OT-001, OT-002 | Must | Novo |
-| RNF-006 | Qualidade: cobertura ≥ 70% no domínio, CI verde na `main`, lint, typecheck, contrato e build como portões. | Portões do CI | Must | Dossiê (DoD) |
-| RNF-007 | Tempo de subida: clone, `docker compose up` e painel acessível em menos de 5 minutos em máquina limpa. | Medição manual registrada em `results/` (a medir) | Must | Dossiê (DoD) |
-| RNF-008 | Portabilidade: Linux, macOS e Windows com Docker Desktop. | Matriz de SO no CI só para a camada de build; execução do bench validada em Linux (a confirmar para os demais) | Should | Novo |
+| RNF-001 | Desempenho: com 1.000 clientes e 20 escritas/s, o modo eventos deve reduzir as queries/s no banco em ≥ 90% frente ao polling de 2 s. | `make bench` (LT-004); referência: `results/example-report.md` (redução de 96,1%, PASS) | Must | Dossiê |
+| RNF-002 | Latência: P95 entre a escrita e a chegada no cliente < 200 ms no modo eventos, em máquina local. | Harness + `updatedAt` no payload (LT-005); referência: P95 de 45 ms, PASS | Should | Dossiê |
+| RNF-003 | Reprodutibilidade: o benchmark roda em máquina limpa só com Docker. | CI executa um bench reduzido (LT-001); o job nunca rodou no GitHub (AD-18) | Must | Dossiê |
+| RNF-004 | Segurança do laboratório: portas publicadas só em `127.0.0.1`, sem segredos reais no repositório, limite de corpo de requisição, CORS restrito a origens declaradas; contêineres do k6 somente leitura, sem capacidades e sem escalada de privilégio; faixas máximas no k6 e no controle de carga. | ST-001 a ST-010, UT-091, UT-098, K6-001, revisão do compose | Must | Novo |
+| RNF-005 | Observabilidade: toda a API instrumentada com as métricas do catálogo (`06-observabilidade-e-operacao.md`), logs estruturados em JSON com `requestId`. | IT-011, IT-015, OT-001, OT-002 | Must | Novo |
+| RNF-006 | Qualidade: cobertura ≥ 70% no domínio, CI verde na `main`, lint, typecheck, contrato e build como portões. | Portões do CI (`04`, seção 7); o CI nunca rodou no GitHub (AD-18) | Must | Dossiê (DoD) |
+| RNF-007 | Tempo de subida: clone, `docker compose up` e painel acessível em menos de 5 minutos em máquina limpa. | Medição manual registrada em `results/` (a medir; `[A DEFINIR: Léo]`) | Must | Dossiê (DoD) |
+| RNF-008 | Portabilidade: Linux, macOS e Windows com Docker Desktop. | Execução validada em Windows com Docker Desktop (WSL2); Linux e macOS não verificados | Should | Novo |
+| RNF-009 | Acessibilidade e orçamento de entrega do front: sem violação séria ou crítica no axe, navegação por teclado, sem violação de CSP; JavaScript inicial ≤ 130 kB gzip, CSS inicial ≤ 8 kB gzip, sem `.map` na imagem. | E2E-A11Y, E2E-LAYOUT, portão de bundle (`check-bundle-size.mjs`); medido em 30/11/2026: 106,17 kB e 5,38 kB | Must | Novo (ADR 0008) |
 
 ## 9. Histórias e critérios de aceite
 
 Convenção de IDs: `US-00X-CA-0Y`. Onde o dossiê já definia o critério, o ID e o sentido foram preservados; os acréscimos estão
 marcados. Permissão não se aplica (sem autenticação no escopo); onde relevante, o cenário de "permissão" é substituído por
-limite de recurso e origem de requisição.
+limite de recurso, origem de requisição e privilégio mínimo.
+
+### Estado das histórias em 30/11/2026
+
+"Entregue" significa implementada, com os testes do catálogo verdes localmente. Nenhuma delas foi ainda executada no CI do GitHub (AD-18). Os critérios sem evidência estão listados na coluna de lacunas.
+
+| História | Estado | Evidência principal | Lacunas |
+| --- | --- | --- | --- |
+| US-001 | Entregue | `results/example-report.md`: 6 de 6 execuções válidas, redução de 96,1%, P95 de 45 ms; UT-061 a UT-063, LT-001, LT-006, LT-007 | CA-03 (`CLIENTS=5000`, LT-003) não executado nem registrado |
+| US-002 | Entregue | IT-005 a IT-008; E2E-001 a E2E-003 | Nenhuma |
+| US-003 | Entregue | OT-001, OT-002, OT-003 | CA-02 (200 clientes e leitura de 100/s) sem teste dedicado; OT-002 só prova que as queries do dashboard devolvem dados |
+| US-004 | Entregue | UT-053; E2E-004/005 | Nenhuma |
+| US-005 | Entregue | IT-009, IT-010, ST-006 | Nenhuma |
+| US-006 | Entregue | Testes do web (domínio e componentes) e E2E-TEL-001 a E2E-TEL-008 | CA-07 em 375 e 768 px verificado manualmente em 30/11/2026, sem teste automático nessas larguras |
+| US-007 | Entregue | E2E-007a a E2E-007e, E2E-LAYOUT, E2E-A11Y, portão de bundle | Nenhuma |
+| US-008 | Entregue | UT-091 a UT-098; E2E-008a a E2E-008g | Nenhuma |
+| US-009 | Entregue, reescopada em 30/11/2026 (o `loadlab` foi cancelado) | K6-001 a K6-010; 4 rodadas de fumaça em `results/k6/` | Rodada completa com 1.000 clientes não executada (indicativo) |
 
 ### US-001 Comparar os modos
 
@@ -203,7 +247,7 @@ Como engenheiro de plataforma, quero um dashboard pronto com queries/s, CPU, P95
 Funcionalidade: Dashboard provisionado
 
   Cenário: US-003-CA-01 Dashboard existe sem import manual (feliz, acréscimo)
-    Dado a stack recém-subida com "make up"
+    Dado a stack recém-subida com "docker compose up -d --build --wait"
     Quando abro o Grafana em http://localhost:3001
     Então o dashboard "Polling vs Events" já está disponível
     E o datasource Prometheus está configurado
@@ -272,34 +316,37 @@ Funcionalidade: Proteção do gateway SSE
 
 Como avaliador técnico, quero ver em um único painel o tráfego, a latência, os erros e a saturação do sistema em tempo real, para julgar a diferença entre polling e eventos sem abrir o Grafana.
 
+Os critérios abaixo refletem a tela após o redesign da US-007 (sete indicadores em vez dos 21 placares da primeira versão; ADR 0008).
+
 ```gherkin
 # language: pt
 Funcionalidade: Dashboard de telemetria (/telemetry)
 
-  Cenário: US-006-CA-01 Placares e gráficos (feliz)
+  Cenário: US-006-CA-01 Indicadores, fluxo e gráficos (feliz)
     Dado a API no ar e a página /telemetry aberta
     Quando passam dois intervalos de coleta (VITE_TELEMETRY_INTERVAL_MS)
-    Então ao menos 10 placares mostram valor e unidade
-    E cada gráfico tem pelo menos 2 pontos
-    E o banner de saúde indica "Operacional"
+    Então os sete indicadores aparecem em ordem de leitura e ao menos quatro mostram valor e unidade
+    E o fluxo do evento mostra as quatro etapas (escrita, publicação, gateway, entrega)
+    E os quatro gráficos da grade desenham a série
+    E a pílula de saúde sai de "Sem dados" e indica "Operacional"
 
   Cenário: US-006-CA-02 Reflexo de uma escrita (feliz)
     Dado /telemetry aberta
-    Quando um ticket é criado pela API
-    Então o placar de escritas/s no banco fica acima de 0 em até 2 coletas
+    Quando tickets são criados pela API
+    Então as escritas do fluxo do evento ficam acima de 0 em poucas coletas (a taxa só existe a partir da segunda leitura; o E2E dá 20 s de folga)
 
   Cenário: US-006-CA-03 API indisponível (erro)
     Dado /telemetry aberta e a coleta de /metrics falhando
-    Então o painel mostra "sem dados há N s"
-    E os placares aparecem como "sem dados", nunca como 0
-    E o banner de saúde indica "Sem dados"
+    Então o painel mostra há quanto tempo está sem dados
+    E os indicadores aparecem como "sem dados", nunca como 0
+    E a pílula de saúde indica "Sem dados"
     E, quando a API volta, o painel se recupera sozinho
 
   Cenário: US-006-CA-04 Limiares dos alertas (limite)
     Dado capacidade SSE ou buffer de replay acima de 90%, ou espera no pool acima de 0,
          ou erro de publicação acima de 0
-    Então o placar correspondente muda de estado com texto e ícone, não só com cor
-    E os limiares são os mesmos de infra/prometheus/alerts.yml
+    Então o indicador correspondente muda de estado com texto e ícone, não só com cor
+    E os limiares são os mesmos de infra/prometheus/alerts.yml (os que não vêm de lá são rotulados como escolha de apresentação)
 
   Cenário: US-006-CA-05 Janela e memória (limite)
     Dado a janela de 1, 5 ou 15 minutos selecionável
@@ -314,7 +361,7 @@ Funcionalidade: Dashboard de telemetria (/telemetry)
     E prefers-reduced-motion é respeitado
 
   Cenário: US-006-CA-07 Responsivo (limite)
-    Dado viewports de 375, 768 e 1440 px
+    Dado viewports estreitos
     Então não há rolagem horizontal
 
   Cenário: US-006-CA-08 A coleta não distorce o experimento (limite)
@@ -385,6 +432,119 @@ Funcionalidade: Painel de alta densidade, sem rolagem (/comparacao, /polling, /e
     Então o painel mostra queries por tipo sem inferência
 ```
 
+### US-008 Ver o painel reagir sem rodar o benchmark
+
+Como recrutador ou avaliador técnico, quero gerar uma carga curta de demonstração a partir do próprio painel, para ver os indicadores, o fluxo do evento e os gráficos reagirem sem precisar rodar o `make bench`.
+
+```gherkin
+# language: pt
+Funcionalidade: Carga de demonstração (/telemetry e /comparacao)
+
+  Cenário: US-008-CA-01 Gerar carga (feliz)
+    Dado /telemetry aberta com a API no ar
+    Quando escolho a intensidade Normal (5 escritas/s) e aciono "Gerar carga"
+    Então o painel envia escritas reais por até 60 s e para sozinho
+    E mostra o tempo restante e, no fim, um resumo de escritas enviadas e com erro
+    E as escritas do fluxo do evento sobem em poucas coletas (o E2E dá 12 s de folga)
+
+  Cenário: US-008-CA-02 Mistura de escritas (feliz)
+    Dado uma carga em andamento
+    Então cerca de 70% das escritas são POST e 30% são PATCH de prioridade ou descrição
+    E o PATCH só altera tickets criados nessa execução
+
+  Cenário: US-008-CA-03 Limites (limite)
+    Dado qualquer intensidade (Leve 2/s, Normal 5/s, Alta 15/s) ou taxa personalizada
+    Então a taxa personalizada é um inteiro de 1 a 100 por segundo e nunca passa disso
+    E a duração nunca passa de 60 s
+    E há no máximo uma execução por vez e no máximo 8 requisições em voo (as excedentes são descartadas, não enfileiradas)
+    E três erros consecutivos param a carga e mostram o motivo
+
+  Cenário: US-008-CA-04 Não distorce a comparação (limite)
+    Dado uma carga em andamento
+    Então as requisições da carga não entram nos contadores de requisições dos painéis
+    E o controle fica desabilitado, com explicação, se a API estiver indisponível
+
+  Cenário: US-008-CA-05 Parar e sair (feliz)
+    Dado uma carga em andamento
+    Quando aciono "Parar", saio da página ou a aba fica oculta
+    Então nenhuma nova escrita é enviada
+
+  Cenário: US-008-CA-06 Acessibilidade e layout (permissão de uso por todos)
+    Dado o controle em qualquer rota onde aparece
+    Então é operável por teclado, anuncia só início, fim e erro, e o axe não reporta violação séria
+    E o cabeçalho continua cabendo na primeira dobra em 1440x900 e 1920x1080, inclusive com o campo personalizado aberto
+
+  Cenário: US-008-CA-07 Nunca começa sozinha (permissão)
+    Dado qualquer rota onde o controle aparece
+    Então nenhuma escrita é enviada antes de o usuário acionar "Gerar carga"
+    E o texto de ajuda informa que os tickets são reais, onde está o limite e que a referência é o make bench
+```
+
+Notas de segurança: a API do laboratório não tem limite de taxa nem autenticação (uso local), então o limite fica no cliente e é dito no texto de ajuda do controle. A carga cria tickets reais no banco do laboratório, e o `make bench` zera a tabela. O CA-07 foi acrescentado em 30/11/2026 para registrar o que o E2E-008a já verificava.
+
+### US-009 Rodar o mesmo teste de carga k6 nos dois modos com um comando
+
+Como avaliador técnico ou engenheiro, quero rodar um único comando que executa o mesmo teste de carga k6 em polling e em eventos e mostra uma tabela lado a lado, para comparar o custo no banco sem escrever código, sem instalar o k6 e sem usar a linha de comando do benchmark.
+
+Contexto da decisão: a primeira versão desta história previa um serviço `loadlab` e uma tela `/carga`. O dono do projeto a cancelou em 30/11/2026 (ADR 0009, DEC-026) e manteve o k6 em Docker com script fixo. O fluxo real está em [`03-design-detalhado.md`](03-design-detalhado.md), seção 8.5.
+
+```gherkin
+# language: pt
+Funcionalidade: Teste de carga k6 nos dois modos (k6-compare)
+
+  Cenário: US-009-CA-01 Mesmo teste nos dois modos (feliz)
+    Dado a stack no ar ("docker compose up -d --build --wait") e só Docker na máquina
+    Quando executo "docker compose run --rm k6-compare"
+    Então o k6 executa k6/scenarios/compare.js com MODE=polling e depois com MODE=events, com os mesmos parâmetros
+    E imprime uma tabela lado a lado com queries/s no banco (total, leitura, escrita e por kind), requisições HTTP/s por kind,
+        CPU da API, conexões SSE, lag p95 no servidor, entrega, escritas planejadas x emitidas, p95 de escrita e validade
+    E imprime a redução de queries/s com a expectativa teórica ao lado, rotulada como contexto
+    E grava results/k6/polling-<carimbo>.json, events-<carimbo>.json e compare-<carimbo>.json
+
+  Cenário: US-009-CA-02 Só parâmetros numéricos (permissão)
+    Dado o serviço k6-compare
+    Então o usuário altera apenas números por variáveis de ambiente (CLIENTS, WRITES_PER_SECOND, DURATION_SECONDS, POLL_INTERVAL_MS, ...)
+    E o script é fixo no repositório e montado somente leitura, sem upload nem edição
+    E o contêiner roda como usuário sem privilégios, com sistema de arquivos somente leitura, sem capacidades e sem escalada de privilégio
+    E API_URL e o caminho de saída só aceitam o formato esperado
+
+  Cenário: US-009-CA-03 Valor fora da faixa (limite)
+    Dado CLIENTS=5000 (faixa permitida 1 a 2000)
+    Quando executo o k6-compare
+    Então o teste aborta antes de qualquer requisição, listando cada parâmetro inválido e a faixa permitida
+    E nenhuma escrita é feita, nenhuma comparação é gerada e o código de saída é diferente de zero
+
+  Cenário: US-009-CA-04 API fora do ar (erro)
+    Dado a API sem responder em GET /metrics
+    Quando executo o k6-compare
+    Então a rodada falha com a mensagem "a API está no ar?" e o script de comparação informa qual rodada falhou
+    E nenhuma comparação é gerada
+
+  Cenário: US-009-CA-05 Honestidade dos números (limite)
+    Dado qualquer resultado do k6
+    Então vem rotulado "indicativo; a medição de referência é o make bench"
+    E uma rodada que não cumpriu a carga (RN-010) é marcada INVÁLIDA com o motivo, sem esconder os números
+    E a entrega no modo eventos aparece como "n/d" com a explicação, nunca como número inventado
+
+  Cenário: US-009-CA-06 Qualquer pessoa executa (feliz, RF-017)
+    Dado um computador só com Docker e Docker Compose v2
+    Quando executo "docker compose up -d --build --wait" na raiz do repositório, sem make e sem arquivo .env
+    Então o painel abre em http://localhost:8090
+    E "docker compose run --rm k6-compare" funciona sem nenhuma outra instalação
+
+  Cenário: US-009-CA-07 Um modo só, com a CLI do k6 (feliz)
+    Dado a stack no ar
+    Quando executo "docker compose run --rm k6 run /scripts/scenarios/compare.js -e MODE=events -e CLIENTS=200"
+    Então uma rodada é executada e o resumo da rodada é impresso
+    E o JSON é gravado em results/k6/
+
+  Cenário: US-009-CA-08 Limiar do k6 violado (erro)
+    Dado uma rodada em que um limiar do k6 foi cruzado (falhas, p95 de escrita ou escritas descartadas)
+    Quando o k6 termina com código 99
+    Então a rodada ainda é registrada e entra na comparação
+    E a comparação lista os limiares violados
+```
+
 ### Criação e alteração de tickets (suporte às histórias acima)
 
 ```gherkin
@@ -418,7 +578,8 @@ Funcionalidade: API de tickets (RF-005 e RF-006)
 - [ ] Critérios de aceite em Dado/Quando/Então cobrindo feliz, erro e limite (permissão: "não aplicável" justificado).
 - [ ] Requisitos RF/RNF vinculados na matriz da seção 11.
 - [ ] Dependências e `[A DEFINIR]` com responsável identificados; nenhum bloqueante aberto.
-- [ ] Estimativa e risco registrados em `docs/08-roadmap-e-riscos.md`.
+- [ ] Estimativa e risco registrados em `08-roadmap-e-riscos.md`.
+- [ ] Se envolver decisão de arquitetura, ADR proposto antes da implementação (ver `adr/README.md`).
 
 ### DoD (item pronto para entregar)
 
@@ -426,21 +587,23 @@ Herda o DoD transversal do dossiê e o especializa:
 
 - [ ] Clona e sobe com um comando em máquina limpa, em menos de 5 minutos (RNF-007).
 - [ ] CI verde na `main`, cobertura ≥ 70% no domínio (RNF-006).
-- [ ] README com diagrama e GIF ou print do resultado.
-- [ ] ≥ 2 ADRs escritos (este dossiê traz 6).
-- [ ] Cada critério de aceite do item confirmado com evidência (ID do teste ou arquivo gerado).
+- [ ] README com diagrama e print do resultado.
+- [ ] ≥ 2 ADRs escritos (o repositório traz 12).
+- [ ] Cada critério de aceite do item confirmado com evidência (ID do teste ou arquivo gerado), e as lacunas declaradas na tabela de estado da seção 9.
 - [ ] `CHANGELOG.md` e `docs/governance/HISTORICO-E-DECISOES.md` atualizados no mesmo commit.
+- [ ] Número novo vem de execução real, com a fonte (comando ou arquivo); nada inventado (RN-009).
 - [ ] Tag `v0.1.0` publicada e repositório fixado no perfil.
 
 ## 11. Matriz de rastreabilidade
 
-Legenda de componentes (definidos em `docs/02-arquitetura.md`): `web` (apps/web), `api.rest` (rotas de tickets), `api.gateway`
+Legenda de componentes (definidos em `02-arquitetura.md`): `web` (apps/web), `web.shell`, `web.telemetry`, `web.compare`, `web.demo-load`, `api.rest` (rotas de tickets), `api.gateway`
 (SSE), `api.publisher`, `api.subscriber`, `api.buffer` (ReplayBuffer), `api.db` (repositório), `api.metrics`, `bench.orchestrator`,
-`bench.clients`, `bench.writer` (k6), `infra` (compose, Prometheus, Grafana). Os testes estão descritos em `docs/04-estrategia-de-testes.md`.
+`bench.clients`, `bench.writer` (k6 do bench), `k6` (`k6/scenarios`, `k6/lib`, `k6/compare.sh`), `compose.yaml` e `infra` (compose, Prometheus, Grafana). Os testes estão descritos em `04-estrategia-de-testes.md`;
+IDs sem marca no nome do teste são mapeados por arquivo na seção 6 daquele documento.
 
 | Requisito | História / critério | Testes | Componentes |
 | --- | --- | --- | --- |
-| RF-001 | US-004-CA-01, CA-02, CA-03 | UT-053, E2E-004, E2E-005 | `web` |
+| RF-001 | US-004-CA-01, CA-02, CA-03 | UT-053, E2E-004/005 | `web` |
 | RF-002 | US-002-CA-01 | IT-001, IT-005, E2E-001 | `api.rest`, `api.publisher`, `api.subscriber`, `api.gateway` |
 | RF-003 | US-002-CA-02, CA-04 | UT-004, UT-005, PT-002, IT-006, IT-007, IT-008, E2E-002, CH-001, CH-002 | `api.buffer`, `api.gateway`, `web` |
 | RF-004 | US-001-CA-01, CA-03, CA-04 | UT-061, UT-062, LT-001, LT-003, LT-007 | `bench.orchestrator` |
@@ -449,22 +612,25 @@ Legenda de componentes (definidos em `docs/02-arquitetura.md`): `web` (apps/web)
 | RF-007 | US-003-CA-01, CA-02, CA-03 | OT-001, OT-002 | `infra` |
 | RF-008 | US-001-CA-02, CA-03 | UT-062, UT-063, LT-002, LT-003 | `bench.orchestrator` |
 | RF-009 | US-005-CA-01, CA-02 | IT-009, IT-010, ST-006 | `api.gateway` |
-| RF-012 | US-006-CA-01 a CA-09 | UT-070 a UT-079, E2E-006 | `web.telemetry` |
-| RF-013 | US-007-CA-01 a CA-08 | UT-080 a UT-089, E2E-007 | `web.shell`, `web.compare` |
-| RF-014 | US-007-CA-09 | UT-090, IT-015 | `api.metrics` |
 | RF-010 | (suporte a US-003) | IT-011, OT-002 | `api.rest`, `api.metrics` |
 | RF-011 | US-002-CA-03 | UT-050, UT-051, PT-001, E2E-003 | `web` |
+| RF-012 | US-006-CA-01 a CA-09 | UT-070 a UT-079, E2E-TEL-001 a E2E-TEL-008, E2E-A11Y | `web.telemetry` |
+| RF-013 | US-007-CA-01 a CA-08 | UT-080 a UT-085, E2E-007a a E2E-007e, E2E-LAYOUT, E2E-A11Y, portão de bundle (`GATE-BUNDLE`) | `web.shell`, `web.compare` |
+| RF-014 | US-007-CA-09 | UT-090, IT-015, UT-085, CT-001 | `api.metrics`, `api.rest`, `web` (cabeçalho `x-pve-kind`) |
+| RF-015 | US-008-CA-01 a CA-07 | UT-091 a UT-098, E2E-008a a E2E-008g | `web.demo-load` |
+| RF-016 | US-009-CA-01 a CA-05, CA-07, CA-08 | K6-001 a K6-010, K6-SMOKE (manual) | `k6`, `infra` |
+| RF-017 | US-009-CA-06 | CI-COMPOSE (manual hoje; sem job de CI) | `compose.yaml`, `infra` |
 | RNF-001 | US-001-CA-01 | LT-004, LT-006 | `bench.*`, `api.db` |
 | RNF-002 | US-002-CA-01 | LT-005, E2E-001 | `api.gateway`, `bench.clients` |
 | RNF-003 | US-001-CA-01 | LT-001 (job `bench-ci`) | `bench.*`, `infra` |
-| RNF-004 | (transversal) | ST-001 a ST-009 | `api.*`, `infra` |
-| RNF-005 | US-003 | IT-011, OT-001, OT-002, OT-003 | `api.metrics`, `infra` |
+| RNF-004 | (transversal) | ST-001 a ST-010, UT-091, UT-098, K6-001 | `api.*`, `infra`, `k6`, `web.demo-load` |
+| RNF-005 | US-003 | IT-011, IT-015, OT-001, OT-002, OT-003 | `api.metrics`, `infra` |
 | RNF-006 | (transversal) | Portões de CI | todos |
 | RNF-007 | DoD | Medição manual (a medir) | `infra` |
-| RNF-008 | (transversal) | Matriz de build no CI | todos |
+| RNF-008 | (transversal) | Execução manual em Windows com Docker Desktop; sem matriz de SO no CI | todos |
+| RNF-009 | US-007-CA-01, CA-06, CA-07, CA-08 | E2E-LAYOUT, E2E-A11Y, `GATE-BUNDLE` | `web.*` |
 
-Cobertura inversa: todo critério `US-00X-CA-0Y` e `RF-00X-CA-0Y` aparece ao menos uma vez na coluna "História / critério" ou é
-rastreado pelo catálogo de testes de `docs/04` (tabela "teste → critério").
+Cobertura inversa: todo critério `US-00X-CA-0Y` e `RF-00X-CA-0Y` aparece na tabela "critério → teste" da seção 6.5 de `04-estrategia-de-testes.md`, com as lacunas declaradas (CA-03 da US-001, CA-02 da US-003, CA-07 da US-006 em 375 e 768 px).
 
 ## 12. Premissas e lacunas
 
@@ -474,17 +640,27 @@ rastreado pelo catálogo de testes de `docs/04` (tabela "teste → critério").
 | --- | --- | --- |
 | PRE-01 | Backend em TypeScript sobre Node 22 LTS (`[PREMISSA]` do dossiê). | Reavaliar ADR 0006. |
 | PRE-02 | O relógio dos contêineres é o mesmo (mesmo kernel ou mesma VM do Docker), então a latência medida com `updatedAt` não sofre desvio entre máquinas. | Medir latência por eco no próprio cliente (ADR 0005, alternativa). |
-| PRE-03 | O avaliador tem Docker Compose v2 e `make`. No Windows, `make` vem do WSL ou do Git Bash. | Fornecer `scripts/bench.sh` equivalente (v0.2). |
-| PRE-04 | O hardware de referência do README será o da máquina do autor, declarado no `results/example-report.md`. | Publicar o relatório mesmo assim, comparando razões (RISK-01). |
-| PRE-05 | Tickets são sintéticos; nenhum dado pessoal circula. | Aplicar `docs/05` (LGPD) antes de qualquer uso com dados reais. |
+| PRE-03 | O avaliador tem Docker Compose v2. Para subir, abrir o painel e rodar o k6 não precisa de `make`, Node nem `.env` (ADR 0010); o `make bench` exige `make` (no Windows, WSL ou Git Bash). | Fornecer `scripts/bench.sh` equivalente (já existe) ou um comando Compose para o bench (v0.2). |
+| PRE-04 | O hardware de referência do README é o da máquina do autor, declarado no `results/example-report.md`. | Publicar o relatório mesmo assim, comparando razões (RISK-01). |
+| PRE-05 | Tickets são sintéticos; nenhum dado pessoal circula. | Aplicar a seção de privacidade de `05-seguranca-e-ameacas.md` antes de qualquer uso com dados reais. |
+| PRE-06 | O k6 do projeto (imagem `grafana/k6`, versão `K6_VERSION`) não lê um fluxo SSE evento a evento; por isso a entrega no modo eventos não é medida pelo k6. | Reavaliar com `xk6-sse` somente com autorização do dono (AD-02). |
 
-### 12.2 `[A DEFINIR]`
+### 12.2 `[A DEFINIR]` e pendências
 
-| ID | Pergunta | Responsável |
-| --- | --- | --- |
-| AD-01 | O 99,9% do caso real de produção refere-se a qual métrica (redução de queries? de CPU? de requisições?) e em qual período? Necessário para a frase do README. | Léo |
-| AD-02 | O k6 vigente suporta cliente SSE nativamente ou por extensão? A decisão atual (ADR 0005) usa harness em Node para SSE e polling; confirmar se vale reavaliar. | Léo |
-| AD-03 | Fixar as versões exatas das imagens (`grafana/k6`, cAdvisor, Grafana, Prometheus, exporters) e o rótulo correto de contêiner no cAdvisor para o dashboard. | Léo |
-| AD-04 | Hardware de referência a declarar e data de início da implementação (Dia 1 do plano). | Léo |
-| AD-05 | Resolvida em 30/11/2026: repositório `leonardomalves/polling-vs-events` (privado até decisão de publicar). Falta decidir a visibilidade pública e o nome no npm, se houver. | Léo |
-| AD-06 | Print ou GIF do painel e do Grafana para o README (depende da implementação). | Léo |
+| ID | Pergunta ou pendência | Situação | Responsável |
+| --- | --- | --- | --- |
+| AD-01 | O 99,9% do caso real de produção refere-se a qual métrica (redução de queries? de CPU? de requisições?) e em qual período? Necessário para a frase do README. | Aberta | Léo |
+| AD-02 | Compilar o k6 com `xk6-sse` para medir a entrega por evento no modo eventos dentro do k6. | Aberta: **não autorizado** pelo dono; enquanto isso, "n/d" no k6 e medição pelo `make bench` e pela página (ADR 0009) | Léo |
+| AD-03 | Fixar as versões exatas das imagens. | Resolvida em 30/11/2026 para as imagens do Compose (k6 0.54.0, Prometheus v2.54.1, Grafana 11.2.0, cAdvisor v0.49.1, exporters). O rótulo de contêiner do cAdvisor usado no dashboard não foi reverificado nesta revisão. | Léo |
+| AD-04 | Hardware de referência e data de início da implementação. | Resolvida: hardware declarado em `results/example-report.md` (CPU, núcleos, Docker); implementação iniciada em 29/11/2026 | Léo |
+| AD-05 | Repositório do projeto. | Resolvida em 30/11/2026: `leonardomalves/polling-vs-events`, criado como privado | Léo |
+| AD-06 | Print ou GIF do painel e do Grafana para o README. | Parcial: capturas de tela em `docs/img/` geradas por `pnpm --filter @pve/e2e run screenshots`; GIF não feito | Léo |
+| AD-17 | Visibilidade pública do repositório e nome no npm, se houver. | Aberta (o repositório segue privado) | Léo |
+| AD-18 | O CI do GitHub nunca rodou: os jobs foram bloqueados por falha de pagamento ou limite de gastos da conta. Sem ele não há badge verde nem evidência de CI para RNF-003 e RNF-006. | Aberta, bloqueada por cobrança da conta | Léo |
+| AD-19 | Registro de governança Framework 35 da entrega: não feito. | Aberta | Léo |
+
+## 13. Fontes
+
+- Dossiê "Projetos open source" (28/11/2026), Projeto 1: requisitos RF-001 a RF-004 e RNF-001 a RNF-003.
+- Código e execuções de 30/11/2026: `apps/api/openapi.yaml`, `k6/README.md`, `k6/compare.sh`, `results/example-report.json`, saídas de teste citadas em `04-estrategia-de-testes.md`.
+- `adr/` (ADR 0001 a 0012) e `governance/HISTORICO-E-DECISOES.md` (DEC-001 a DEC-031).
