@@ -12,7 +12,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createTicket, uniqueTitle } from '../support/api.js';
+import { createTicket, ensureTickets, uniqueTitle } from '../support/api.js';
 import { waitForRoute, type ColorScheme } from '../support/layout.js';
 
 const OUT_DIR = fileURLToPath(new URL('../../docs/img/', import.meta.url));
@@ -23,8 +23,11 @@ const LOAD_SECONDS = Number(process.env['SHOT_LOAD_SECONDS'] ?? 18);
 
 test.use({ viewport: VIEWPORT, deviceScaleFactor: 1 });
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(() => {
+test.beforeAll(async () => {
   mkdirSync(OUT_DIR, { recursive: true });
+  // a fresh stack has an empty table: the route helpers wait for rows in both panels, so seed first
+  // (the same precondition as layout.spec.ts)
+  await ensureTickets(100);
 });
 
 async function shot(page: Page, name: string): Promise<void> {
