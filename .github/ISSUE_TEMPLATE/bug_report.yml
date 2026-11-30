@@ -1,0 +1,37 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        bug_report.yml
+# @description GitHub issue form for bug reports.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+name: Bug
+description: Relate um comportamento incorreto
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: Passos para reproduzir }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Esperado }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: Obtido }
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severidade
+      options: [Crítica, Alta, Média, Baixa]
+    validations: { required: true }
+  - type: textarea
+    id: env
+    attributes:
+      label: Ambiente
+      description: SO, versão do Docker, parâmetros do bench e trecho do results/report.md (seção de hardware).

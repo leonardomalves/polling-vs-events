@@ -1,0 +1,207 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        docker-compose.yml
+# @description Compose stack of the polling-vs-events lab (Postgres, Redis, API, web, observability, bench profile).
+#
+# Copyright (c) 2026 Leonardo Lima
+
+name: pve
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:16-alpine
+    container_name: pve-postgres
+    environment:
+      POSTGRES_DB: pve
+      POSTGRES_USER: pve_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-pve_admin_dev}
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+      - -c
+      - pg_stat_statements.max=5000
+      - -c
+      - max_connections=200
+    volumes:
+      - pve_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - '127.0.0.1:5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U pve_admin -d pve']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    container_name: pve-redis
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *restart
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    container_name: pve-api
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://pve_app:${POSTGRES_APP_PASSWORD:-pve_app_dev}@postgres:5432/pve
+      MIGRATE_DATABASE_URL: postgres://pve_admin:${POSTGRES_ADMIN_PASSWORD:-pve_admin_dev}@postgres:5432/pve
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGINS: http://localhost:8090,http://localhost:5173
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SSE_MAX_CONNECTIONS: ${SSE_MAX_CONNECTIONS:-10000}
+      SSE_REPLAY_WINDOW_SECONDS: ${SSE_REPLAY_WINDOW_SECONDS:-120}
+      SSE_REPLAY_MAX_EVENTS: ${SSE_REPLAY_MAX_EVENTS:-10000}
+      DB_POOL_MAX: ${DB_POOL_MAX:-20}
+    stop_grace_period: 20s
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    ports:
+      - '127.0.0.1:3000:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    <<: *restart
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:3000
+        VITE_POLLING_INTERVAL_MS: ${VITE_POLLING_INTERVAL_MS:-2000}
+        VITE_EVENTS_RESYNC_SECONDS: ${VITE_EVENTS_RESYNC_SECONDS:-0}
+        VITE_RESET_JITTER_MS: ${VITE_RESET_JITTER_MS:-2000}
+    container_name: pve-web
+    ports:
+      - '127.0.0.1:8090:80'
+
+  prometheus:
+    <<: *restart
+    image: prom/prometheus:v2.54.1
+    container_name: pve-prometheus
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=2d']
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - pve_promdata:/prometheus
+    ports:
+      - '127.0.0.1:9090:9090'
+
+  grafana:
+    <<: *restart
+    image: grafana/grafana:11.2.0
+    container_name: pve-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_THEME: dark
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+    ports:
+      - '127.0.0.1:3001:3000'
+
+  postgres-exporter:
+    <<: *restart
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: pve-postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: postgresql://pve_monitor:${POSTGRES_MONITOR_PASSWORD:-pve_monitor_dev}@postgres:5432/pve?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  redis-exporter:
+    <<: *restart
+    image: oliver006/redis_exporter:v1.62.0
+    container_name: pve-redis-exporter
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    depends_on:
+      redis: { condition: service_healthy }
+
+  cadvisor:
+    <<: *restart
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: pve-cadvisor
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+
+  bench:
+    profiles: ['bench']
+    build:
+      context: ..
+      dockerfile: bench/Dockerfile
+      args:
+        K6_VERSION: '0.54.0'
+    container_name: pve-bench
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      BENCH_PROFILE: ${BENCH_PROFILE:-full}
+      BENCH_SCENARIO: ${BENCH_SCENARIO:-bench}
+      CLIENTS: ${CLIENTS:-}
+      WRITES_PER_SECOND: ${WRITES_PER_SECOND:-}
+      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-}
+      DURATION_SECONDS: ${DURATION_SECONDS:-}
+      WARMUP_SECONDS: ${WARMUP_SECONDS:-}
+      BENCH_REPEATS: ${BENCH_REPEATS:-}
+      BENCH_ENFORCE: ${BENCH_ENFORCE:-}
+      BENCH_MIN_REDUCTION_PCT: ${BENCH_MIN_REDUCTION_PCT:-}
+      BENCH_MAX_P95_MS: ${BENCH_MAX_P95_MS:-}
+      BENCH_MODES: ${BENCH_MODES:-}
+      BENCH_SEED_TICKETS: ${BENCH_SEED_TICKETS:-}
+      WRITE_MIX_CREATE_PCT: ${WRITE_MIX_CREATE_PCT:-}
+      SSE_HARNESS_WORKERS: ${SSE_HARNESS_WORKERS:-}
+      RESET_JITTER_MS: ${RESET_JITTER_MS:-}
+      RAMP_SECONDS: ${RAMP_SECONDS:-}
+      GIT_SHA: ${GIT_SHA:-}
+      BENCH_CONTAINER_BENCH: pve-bench
+      BENCH_API_URL: http://api:3000
+      BENCH_DATABASE_URL: postgres://pve_admin:${POSTGRES_ADMIN_PASSWORD:-pve_admin_dev}@postgres:5432/pve
+    volumes:
+      - ../results:/results
+      - /var/run/docker.sock:/var/run/docker.sock
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+
+volumes:
+  pve_pgdata:
+  pve_promdata:

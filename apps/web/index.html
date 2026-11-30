@@ -1,0 +1,27 @@
+<!doctype html>
+<!--
+  @author      Leonardo Lima (KREV)
+  @email       leonardomalvesg@gmail.com
+  @github      https://github.com/leonardomalves
+
+  @project     polling-vs-events
+  @file        index.html
+  @description HTML shell of the dashboard SPA; the bundle is a single external module (no inline script, CSP safe).
+
+  Copyright (c) 2026 Leonardo Lima
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="The same real-time ticket dashboard built twice: DB polling vs Redis Pub/Sub and SSE."
+    />
+    <title>polling-vs-events</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

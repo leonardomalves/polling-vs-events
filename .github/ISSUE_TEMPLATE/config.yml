@@ -1,0 +1,15 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        config.yml
+# @description Issue chooser configuration: no blank issues, security reports go through SECURITY.md.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+blank_issues_enabled: false
+contact_links:
+  - name: Vulnerabilidade de segurança
+    url: https://github.com/OWNER/polling-vs-events/blob/main/SECURITY.md
+    about: Relate vulnerabilidades de forma privada, conforme o SECURITY.md.

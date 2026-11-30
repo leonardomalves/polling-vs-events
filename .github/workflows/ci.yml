@@ -1,0 +1,138 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        ci.yml
+# @description Continuous integration: lint, typecheck, unit, integration, contract, build, bench-ci and security.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run lint
+      - name: commitlint (PR)
+        if: github.event_name == 'pull_request'
+        run: pnpm exec commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}"
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: pnpm -r run typecheck
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: pnpm -r run test:unit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: '**/coverage/lcov.info'
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: pnpm -r run test:integration
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: pnpm exec redocly lint apps/api/openapi.yaml
+      - run: pnpm --filter @pve/api run test:contract
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: pnpm -r run build
+      - run: cp -n .env.example .env && docker compose --env-file .env -f infra/docker-compose.yml build
+
+  e2e:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: make up
+      - run: pnpm --filter @pve/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @pve/e2e run test
+      - name: Grafana provisioning and Prometheus targets (OT-001, OT-002)
+        run: pnpm --filter @pve/e2e run test:ops
+      - name: promtool (OT-003)
+        run: docker run --rm --entrypoint promtool -v "$PWD/infra/prometheus:/rules:ro" prom/prometheus:v2.54.1 check rules /rules/alerts.yml
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --env-file .env -f infra/docker-compose.yml logs --no-color --tail 300
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces
+          path: e2e/test-results/
+          if-no-files-found: ignore
+      - if: always()
+        run: make down
+
+  bench-ci:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: make bench-ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-report
+          path: results/
+
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm audit --prod --audit-level=high
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,30 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        feature_request.yml
+# @description GitHub issue form for feature requests with verifiable acceptance criteria.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+name: Funcionalidade ou melhoria
+description: Proponha algo com critérios de aceite verificáveis
+labels: [enhancement]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: História
+      description: 'Como <persona>, quero <ação>, para <benefício>.'
+    validations: { required: true }
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite (Dado/Quando/Então)
+      description: Cubra o caminho feliz, o erro e o limite.
+    validations: { required: true }
+  - type: textarea
+    id: risk
+    attributes:
+      label: Risco e impacto em requisitos existentes (RF/RNF/ADR)

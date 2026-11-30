@@ -1,0 +1,22 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        action.yml
+# @description Composite action: Node, pnpm and dependency cache shared by all CI jobs.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+name: setup
+description: Node 22, pnpm and cache
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash

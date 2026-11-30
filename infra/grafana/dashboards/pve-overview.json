@@ -1,0 +1,77 @@
+{
+  "uid": "pve-overview",
+  "title": "Polling vs Events",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "DB queries/s (API view)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (op) (rate(db_queries_total[30s]))", "legendFormat": "{{op}}" }
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Postgres transactions/s (exporter)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "rate(pg_stat_database_xact_commit{datname=\"pve\"}[30s])", "legendFormat": "commits/s" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "API HTTP p95 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route!=\"/stream\"}[1m])))", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "SSE clients connected",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sse_clients_connected", "legendFormat": "connected" },
+        { "refId": "B", "expr": "sse_max_connections", "legendFormat": "limit" }
+      ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Postgres connections (pve_app)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "db_pool_connections", "legendFormat": "{{state}}" },
+        { "refId": "B", "expr": "pg_stat_database_numbackends{datname=\"pve\"}", "legendFormat": "backends" }
+      ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Container CPU (cores)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"pve-(postgres|api|redis)\"}[30s]))", "legendFormat": "{{name}}" }
+      ]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "SSE event lag p95 (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(sse_event_lag_seconds_bucket[1m])))", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Events published / received per second",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (result) (rate(events_published_total[30s]))", "legendFormat": "published {{result}}" },
+        { "refId": "B", "expr": "sum by (result) (rate(events_received_total[30s]))", "legendFormat": "received {{result}}" }
+      ]
+    }
+  ]
+}

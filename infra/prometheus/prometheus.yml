@@ -1,0 +1,27 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        prometheus.yml
+# @description Prometheus scrape configuration for the lab.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: api
+    metrics_path: /metrics
+    static_configs: [{ targets: ['api:3000'] }]
+  - job_name: postgres
+    static_configs: [{ targets: ['postgres-exporter:9187'] }]
+  - job_name: redis
+    static_configs: [{ targets: ['redis-exporter:9121'] }]
+  - job_name: cadvisor
+    static_configs: [{ targets: ['cadvisor:8080'] }]

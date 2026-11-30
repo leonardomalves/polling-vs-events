@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+.DS_Store
+.vite/
+test-results/
+playwright-report/
+
+# generated benchmark output (the versioned example stays)
+results/report.md
+results/report.json
+results/raw/

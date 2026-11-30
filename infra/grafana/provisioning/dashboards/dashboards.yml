@@ -1,0 +1,18 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        dashboards.yml
+# @description Grafana dashboard provider that loads dashboards from the provisioned folder.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+apiVersion: 1
+providers:
+  - name: pve
+    folder: ''
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards

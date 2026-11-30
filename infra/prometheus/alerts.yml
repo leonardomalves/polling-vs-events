@@ -1,0 +1,38 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        alerts.yml
+# @description Alerting rules for the lab (targets, not measurements).
+#
+# Copyright (c) 2026 Leonardo Lima
+
+groups:
+  - name: pve
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations: { summary: 'API is not being scraped' }
+      - alert: PublishErrors
+        expr: increase(events_published_total{result="error"}[1m]) > 0
+        labels: { severity: warning }
+        annotations:
+          { summary: 'PUBLISH to Redis is failing; events may be lost until the next reset' }
+      - alert: SseCapacityNearLimit
+        expr: sse_clients_connected / sse_max_connections > 0.9
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: 'SSE connections above 90% of SSE_MAX_CONNECTIONS' }
+      - alert: ReplayBufferNearCapacity
+        expr: sse_replay_buffer_size / sse_replay_max_events > 0.9
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: 'Replay buffer above 90%; the effective window is shrinking' }
+      - alert: DbPoolWaiting
+        expr: db_pool_connections{state="waiting"} > 0
+        for: 30s
+        labels: { severity: warning }
+        annotations: { summary: 'Requests are waiting for a database connection' }

@@ -1,0 +1,16 @@
+{
+  "name": "@pve/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test tests/events.spec.ts tests/reconnect.spec.ts tests/polling.spec.ts",
+    "test:ops": "playwright test tests/ops.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.9.0",
+    "typescript": "^5.6.3"
+  }
+}

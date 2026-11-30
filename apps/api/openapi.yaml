@@ -1,0 +1,334 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        openapi.yaml
+# @description OpenAPI 3.1 contract of the API (source: docs/03, section 2); linted by redocly and used by the contract tests.
+#
+# Copyright (c) 2026 Leonardo Lima
+openapi: 3.1.0
+info:
+  title: polling-vs-events API
+  version: 0.1.0
+  description: >
+    API do laboratório polling-vs-events. Tickets em REST e atualizações em tempo real via SSE.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:3000
+security: [] # laboratório local, sem autenticação (docs/05, seção 1)
+tags:
+  - name: tickets
+    description: Tickets em REST
+  - name: stream
+    description: Atualizações em tempo real por SSE
+  - name: ops
+    description: Liveness, readiness e métricas
+paths:
+  /tickets:
+    get:
+      tags: [tickets]
+      operationId: listTickets
+      summary: Lista mudanças por cursor ou devolve o snapshot inicial
+      description: >
+        Sem `since`, devolve os `limit` tickets de maior `changeSeq` em ordem crescente (snapshot) e `cursor`
+        igual ao maior `changeSeq` devolvido (0 se vazio). Com `since`, devolve tickets com `changeSeq > since`
+        em ordem crescente, no máximo `limit`; `hasMore` indica que há mais mudanças após o último item.
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        '200':
+          description: Página de tickets
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TicketPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+    post:
+      tags: [tickets]
+      operationId: createTicket
+      summary: Cria um ticket e publica o evento ticket.created
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TicketCreate' }
+      responses:
+        '201':
+          description: Ticket criado
+          headers:
+            Location:
+              schema: { type: string }
+              description: Caminho do ticket, por exemplo /tickets/{id}
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ticket' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+  /tickets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [tickets]
+      operationId: getTicket
+      summary: Consulta um ticket
+      responses:
+        '200':
+          description: Ticket
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ticket' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [tickets]
+      operationId: updateTicket
+      summary: Altera um ticket e publica o evento ticket.updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TicketUpdate' }
+      responses:
+        '200':
+          description: Ticket alterado (version incrementada)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ticket' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Conflito de versão ou transição de status inválida
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '503': { $ref: '#/components/responses/DependencyUnavailable' }
+  /stream:
+    get:
+      tags: [stream]
+      operationId: streamEvents
+      summary: Fluxo SSE de eventos de tickets
+      description: >
+        Resposta `text/event-stream` de longa duração. O cliente informa de onde continuar pelo cabeçalho
+        `Last-Event-ID` (reconexão nativa do EventSource) ou pelo parâmetro `lastEventId` (primeira conexão
+        após o snapshot). O cabeçalho tem precedência. Eventos nomeados: `ready`, `ticket`, `reset`.
+        Ver seção 4 de docs/03 para o formato dos frames.
+      parameters:
+        - name: lastEventId
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Fluxo aberto
+          content:
+            text/event-stream:
+              schema: { type: string }
+              x-event-payloads:
+                ticket: { $ref: '#/components/schemas/TicketEvent' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '503':
+          description: Capacidade de conexões esgotada
+          headers:
+            Retry-After:
+              schema: { type: integer }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /healthz:
+    get:
+      tags: [ops]
+      operationId: healthz
+      summary: Liveness; não toca dependências
+      responses:
+        '200':
+          description: Processo vivo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /readyz:
+    get:
+      tags: [ops]
+      operationId: readyz
+      summary: Readiness; verifica Postgres e Redis (assinante e publicador)
+      responses:
+        '200':
+          description: Pronto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Readiness' }
+        '503':
+          description: Alguma dependência indisponível
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Readiness' }
+  /metrics:
+    get:
+      tags: [ops]
+      operationId: metrics
+      summary: Métricas no formato de exposição do Prometheus
+      responses:
+        '200':
+          description: Texto de métricas
+          content:
+            text/plain:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' } # METRICS_ENABLED=false
+components:
+  responses:
+    ValidationError:
+      description: Entrada inválida
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Recurso inexistente
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Corpo acima de BODY_LIMIT_BYTES
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Content-Type diferente de application/json
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    DependencyUnavailable:
+      description: Postgres indisponível ou com timeout
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Status:
+      type: string
+      enum: [open, in_progress, resolved, closed]
+    Priority:
+      type: string
+      enum: [low, normal, high]
+    Ticket:
+      type: object
+      required: [id, title, description, status, priority, version, changeSeq, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        status: { $ref: '#/components/schemas/Status' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        version: { type: integer, minimum: 1 }
+        changeSeq: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TicketCreate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000, default: '' }
+        status: { $ref: '#/components/schemas/Status' }
+        priority: { $ref: '#/components/schemas/Priority' }
+    TicketUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        status: { $ref: '#/components/schemas/Status' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        expectedVersion:
+          type: integer
+          minimum: 1
+          description: Se informado e diferente da versão atual, a resposta é 409 version_conflict.
+    TicketPage:
+      type: object
+      required: [items, cursor, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Ticket' }
+        cursor:
+          type: integer
+          minimum: 0
+          description: Maior changeSeq devolvido, ou o próprio since se não houve mudança.
+        hasMore: { type: boolean }
+    TicketEvent:
+      type: object
+      required: [id, type, ticket, emittedAt]
+      properties:
+        id: { type: integer, minimum: 1, description: Igual a ticket.changeSeq }
+        type: { type: string, enum: [ticket.created, ticket.updated] }
+        ticket: { $ref: '#/components/schemas/Ticket' }
+        emittedAt:
+          {
+            type: integer,
+            description: 'Milissegundos desde a época, relógio da API após o commit',
+          }
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        checks:
+          type: object
+          required: [postgres, redisPublisher, redisSubscriber]
+          properties:
+            postgres: { type: string, enum: [up, down] }
+            redisPublisher: { type: string, enum: [up, down] }
+            redisSubscriber: { type: string, enum: [up, down] }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, description: 'urn:pve:error:<code>' }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          enum:
+            - validation_error
+            - invalid_cursor
+            - not_found
+            - version_conflict
+            - invalid_transition
+            - payload_too_large
+            - unsupported_media_type
+            - sse_capacity_exceeded
+            - dependency_unavailable
+            - internal_error
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path: { type: string }
+              message: { type: string }

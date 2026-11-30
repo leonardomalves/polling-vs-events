@@ -1,0 +1,18 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        prometheus.yml
+# @description Grafana datasource provisioning pointing at the lab Prometheus.
+#
+# Copyright (c) 2026 Leonardo Lima
+
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true

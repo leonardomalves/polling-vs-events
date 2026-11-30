@@ -1,0 +1,35 @@
+{
+  "name": "@pve/bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Benchmark orchestrator, load harness and report generator for polling-vs-events.",
+  "license": "MIT",
+  "author": "Leonardo Lima",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "k6"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --config vitest.config.ts --coverage",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "undici": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "@types/pg": "^8.11.10",
+    "@vitest/coverage-v8": "^2.1.5",
+    "fast-check": "^3.23.1",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
+  }
+}

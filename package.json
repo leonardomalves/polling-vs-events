@@ -1,0 +1,29 @@
+{
+  "name": "polling-vs-events",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The same real-time dashboard built twice (DB polling vs Redis Pub/Sub + SSE) with a reproducible benchmark.",
+  "license": "MIT",
+  "author": "Leonardo Lima",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.5.0",
+    "@commitlint/config-conventional": "^19.5.0",
+    "@eslint/js": "^9.14.0",
+    "@redocly/cli": "^1.25.0",
+    "@types/node": "^22.9.0",
+    "eslint": "^9.14.0",
+    "eslint-plugin-react": "^7.37.2",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.14.0"
+  }
+}

@@ -1,0 +1,20 @@
+# @author      Leonardo Lima (KREV)
+# @email       leonardomalvesg@gmail.com
+# @github      https://github.com/leonardomalves
+#
+# @project     polling-vs-events
+# @file        pnpm-workspace.yaml
+# @description pnpm workspace definition (api, web, bench, e2e).
+#
+# Copyright (c) 2026 Leonardo Lima
+
+packages:
+  - 'apps/*'
+  - 'bench'
+  - 'e2e'
+allowBuilds:
+  core-js: false
+  cpu-features: false
+  esbuild: false
+  protobufjs: false
+  ssh2: false
