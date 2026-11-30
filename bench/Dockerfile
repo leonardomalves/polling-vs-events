@@ -12,7 +12,7 @@
 ARG K6_VERSION=0.54.0
 FROM grafana/k6:${K6_VERSION} AS k6
 
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 RUN corepack enable
 WORKDIR /repo
 COPY . .
@@ -22,7 +22,7 @@ RUN pnpm install --frozen-lockfile --filter @pve/bench... \
  && pnpm --filter @pve/bench run build \
  && pnpm --filter @pve/bench deploy --prod /out
 
-FROM node:22-slim
+FROM node:26-slim
 ENV NODE_ENV=production
 WORKDIR /app/bench
 COPY --from=k6 /usr/bin/k6 /usr/bin/k6
