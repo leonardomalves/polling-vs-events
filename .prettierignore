@@ -1,8 +1,0 @@
-node_modules
-dist
-coverage
-results
-pnpm-lock.yaml
-docs
-*.md
-infra/grafana/dashboards

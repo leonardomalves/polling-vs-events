@@ -2,12 +2,12 @@
 
 Obrigado pelo interesse. Este repositório é um laboratório: o valor dele está em ser pequeno, reproduzível e honesto
 sobre o que mede. Contribuições que mantêm isso são bem-vindas. O guia completo está em
-[`docs/07-guia-de-desenvolvimento.md`](docs/07-guia-de-desenvolvimento.md); aqui vai o resumo.
+[`docs/07-guia-de-desenvolvimento.md`](../docs/07-guia-de-desenvolvimento.md); aqui vai o resumo.
 
 ## Antes de começar
 
-1. Leia o [README](README.pt-BR.md), as decisões em [`docs/adr/`](docs/adr/README.md) e o
-   [histórico de decisões](docs/governance/HISTORICO-E-DECISOES.md). Uma contribuição que contradiz um ADR vigente precisa vir com um novo ADR que o substitua.
+1. Leia o [README](../README.pt-BR.md), as decisões em [`docs/adr/`](../docs/adr/README.md) e o
+   [histórico de decisões](../docs/governance/HISTORICO-E-DECISOES.md). Uma contribuição que contradiz um ADR vigente precisa vir com um novo ADR que o substitua.
 2. Abra uma issue antes de mudanças grandes (novo modo, novo serviço, mudança de metodologia do benchmark). Exemplo do que já foi decidido e descartado: um serviço que executa o k6 a pedido do navegador (ADR 0009).
 3. Toda issue de funcionalidade traz critérios de aceite em Dado/Quando/Então (modelo em `.github/ISSUE_TEMPLATE/`).
    Bugs trazem passos, esperado × obtido e severidade.
@@ -34,7 +34,7 @@ docker compose run --rm -e CLIENTS=200 -e WRITES_PER_SECOND=10 -e DURATION_SECON
 docker compose run --rm k6 run /scripts/scenarios/compare.js -e MODE=events -e CLIENTS=200   # um modo só
 ```
 
-Os parâmetros são só numéricos e têm faixas de segurança (`CLIENTS` de 1 a 2000, `WRITES_PER_SECOND` de 1 a 2500, `DURATION_SECONDS` de 10 a 300) e um orçamento de memória que recusa testes grandes demais; 2.500/s é o teto de pedido, e nesta máquina o teto válido medido foi de cerca de 2.450/s; veja [`k6/README.md`](k6/README.md). No Git Bash para Windows, prefixe o último comando com `MSYS_NO_PATHCONV=1`. Os resultados ficam em `results/k6/` (não versionado).
+Os parâmetros são só numéricos e têm faixas de segurança (`CLIENTS` de 1 a 2000, `WRITES_PER_SECOND` de 1 a 2500, `DURATION_SECONDS` de 10 a 300) e um orçamento de memória que recusa testes grandes demais; 2.500/s é o teto de pedido, e nesta máquina o teto válido medido foi de cerca de 2.450/s; veja [`k6/README.md`](../k6/README.md). No Git Bash para Windows, prefixe o último comando com `MSYS_NO_PATHCONV=1`. Os resultados ficam em `results/k6/` (não versionado).
 
 Para desligar: `docker compose down` (mantém os volumes) ou `docker compose --profile bench --profile tools down -v --remove-orphans` (apaga tudo).
 
@@ -71,7 +71,7 @@ O `make bench` zera a tabela de tickets e usa o socket do Docker (perfil `bench`
 
 ### Como propor um ADR
 
-1. Leia o [índice](docs/adr/README.md) e a [decisão que você quer mudar ou acrescentar](docs/adr/).
+1. Leia o [índice](../docs/adr/README.md) e a [decisão que você quer mudar ou acrescentar](../docs/adr/).
 2. Copie a estrutura de um ADR existente e use o próximo número (hoje: 0013): **Status, Contexto, Decisão, Alternativas (com o motivo do descarte), Consequências positivas e negativas, Referências**.
 3. Traga ao menos duas alternativas reais, com o motivo do descarte, e as consequências negativas.
 4. Atualize o índice, as relações entre ADRs e a tabela de decisões do histórico (nova `DEC-NNN`, com data, motivo, alternativas, fonte e situação).
@@ -105,8 +105,8 @@ O `k6-compare` e a carga de demonstração do painel são **indicativos**: serve
 
 ## Segurança
 
-Não abra issue pública para vulnerabilidade. Siga a política do [`SECURITY.md`](SECURITY.md) e o modelo de ameaças em
-[`docs/05-seguranca-e-ameacas.md`](docs/05-seguranca-e-ameacas.md).
+Não abra issue pública para vulnerabilidade. Siga a política do [`SECURITY.md`](../SECURITY.md) e o modelo de ameaças em
+[`docs/05-seguranca-e-ameacas.md`](../docs/05-seguranca-e-ameacas.md).
 
 Se você perceber que um **segredo foi versionado** (chave, token, senha real), não o apague só no próximo commit: avise o mantenedor pelo canal privado do `SECURITY.md`, para que o segredo seja rotacionado e removido do histórico.
 

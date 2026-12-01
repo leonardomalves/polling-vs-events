@@ -9,7 +9,7 @@ Versão 0.1 (30/11/2026) · Autor: Leonardo Lima. Este é o ponto de partida de 
 | **Recrutador ou avaliador** | [README](../README.md) → [09 Guia do avaliador](09-guia-do-avaliador.md) → [relatório de referência](../results/example-report.md) → figuras de [02 Arquitetura](02-arquitetura.md) | 10 minutos para o guia; o resto sob demanda |
 | **Engenheiro de software** | [01 Requisitos](01-visao-e-requisitos.md) → [02 Arquitetura](02-arquitetura.md) → [03 Design detalhado](03-design-detalhado.md) → [ADRs](adr/README.md) → [04 Testes](04-estrategia-de-testes.md) → [07 Desenvolvimento](07-guia-de-desenvolvimento.md) | Uma a duas horas |
 | **SRE ou plataforma** | [06 Observabilidade e operação](06-observabilidade-e-operacao.md) → [02 Arquitetura, seção 6 (implantação)](02-arquitetura.md) → [05 Segurança](05-seguranca-e-ameacas.md) → [07, seção 12 (problemas)](07-guia-de-desenvolvimento.md) | Uma hora |
-| **Quem vai contribuir** | [07 Desenvolvimento](07-guia-de-desenvolvimento.md) → [CONTRIBUTING](../CONTRIBUTING.md) → [04 Testes](04-estrategia-de-testes.md) → [ADRs](adr/README.md) | 30 minutos |
+| **Quem vai contribuir** | [07 Desenvolvimento](07-guia-de-desenvolvimento.md) → [CONTRIBUTING](../.github/CONTRIBUTING.md) → [04 Testes](04-estrategia-de-testes.md) → [ADRs](adr/README.md) | 30 minutos |
 
 ## O que cada arquivo responde
 
@@ -28,7 +28,7 @@ Versão 0.1 (30/11/2026) · Autor: Leonardo Lima. Este é o ponto de partida de 
 | [`governance/HISTORICO-E-DECISOES.md`](governance/HISTORICO-E-DECISOES.md) | Como o projeto chegou aqui? Linha do tempo, decisões, pendências e divergências. |
 | [`img/`](img) | Capturas de tela reais do painel, geradas pelo [`screenshots.spec.ts`](../e2e/tests/screenshots.spec.ts) (documento 07, seção 9). |
 
-Fora de `docs/`: [`../k6/README.md`](../k6/README.md) (teste de carga por linha de comando), [`../CHANGELOG.md`](../CHANGELOG.md), [`../CONTRIBUTING.md`](../CONTRIBUTING.md), [`../SECURITY.md`](../SECURITY.md), [`../results/example-report.md`](../results/example-report.md) (relatório de referência, não editado à mão).
+Fora de `docs/`: [`../k6/README.md`](../k6/README.md) (teste de carga por linha de comando), [`../CHANGELOG.md`](../CHANGELOG.md), [`../.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md), [`../SECURITY.md`](../SECURITY.md), [`../results/example-report.md`](../results/example-report.md) (relatório de referência, não editado à mão).
 
 ## Como esta documentação é mantida
 

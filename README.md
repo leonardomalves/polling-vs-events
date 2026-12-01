@@ -304,7 +304,7 @@ This is a **local laboratory**: ports are bound to `127.0.0.1`, there is no auth
 
 ## License and authorship
 
-MIT. Copyright (c) 2026 Leonardo Lima. See [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+MIT. Copyright (c) 2026 Leonardo Lima. See [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 Built by Leonardo Lima.
 

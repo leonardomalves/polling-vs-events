@@ -304,7 +304,7 @@ Este é um **laboratório local**: as portas são publicadas só em `127.0.0.1`,
 
 ## Licença e autoria
 
-MIT. Copyright (c) 2026 Leonardo Lima. Veja [LICENSE](LICENSE). Contribuições: [CONTRIBUTING.md](CONTRIBUTING.md).
+MIT. Copyright (c) 2026 Leonardo Lima. Veja [LICENSE](LICENSE). Contribuições: [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 Feito por Leonardo Lima.
 

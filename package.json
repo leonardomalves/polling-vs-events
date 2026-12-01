@@ -10,9 +10,14 @@
   "engines": {
     "node": ">=22"
   },
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true,
+    "trailingComma": "all"
+  },
   "scripts": {
-    "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "lint": "eslint . && prettier --check . \"!results\" \"!docs\" \"!**/*.md\" \"!infra/grafana/dashboards\" \"!pnpm-lock.yaml\"",
+    "format": "prettier --write . \"!results\" \"!docs\" \"!**/*.md\" \"!infra/grafana/dashboards\" \"!pnpm-lock.yaml\""
   },
   "devDependencies": {
     "@commitlint/cli": "^19.5.0",

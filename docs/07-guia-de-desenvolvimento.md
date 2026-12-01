@@ -56,7 +56,7 @@ polling-vs-events/
 ├── Makefile                     Atalhos (seção 5)
 ├── .env.example                 Valores de desenvolvimento (públicos); o .env é opcional
 ├── package.json, pnpm-workspace.yaml, pnpm-lock.yaml   Monorepo pnpm: apps/*, bench, e2e
-├── tsconfig.base.json, eslint.config.js, .prettierrc, .editorconfig, commitlint.config.js
+├── tsconfig.base.json, eslint.config.js, .editorconfig, commitlint.config.js
 ├── apps/
 │   ├── api/                     @pve/api: Fastify, REST, gateway SSE, métricas
 │   │   ├── src/                 app.ts, config.ts, runtime.ts, main.ts
@@ -200,7 +200,7 @@ Desenvolvimento *trunk-based*: `main` sempre verde; branches curtas `feat/...`, 
 
 - **TypeScript estrito** (`tsconfig.base.json`): `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, módulos `NodeNext` (o front sobrescreve para `ESNext` e `Bundler`).
 - **ESLint** (`eslint.config.js`, flat config): `no-console` (só `warn` e `error`), `react/no-danger`, e as duas regras de arquitetura: o domínio não importa I/O (`pg`, `ioredis`, `fastify`, `undici`, `node:fs`, `node:net`, `react`) e `apps/web/src/ui` não importa `lib`, `features`, `domain`, `charts` nem `app`.
-- **Prettier** (`.prettierrc`): largura 100, aspas simples, vírgula final em tudo. Os arquivos `*.md` e `docs/` ficam fora do Prettier. **EditorConfig:** UTF-8, LF, 2 espaços, newline final. `.gitattributes` força LF (importante para `scripts/bench.sh` e `k6/compare.sh`, que rodam em contêiner Linux).
+- **Prettier** (chave `prettier` do `package.json`): largura 100, aspas simples, vírgula final em tudo. Os arquivos `*.md` e `docs/` ficam fora do Prettier. **EditorConfig:** UTF-8, LF, 2 espaços, newline final. `.gitattributes` força LF (importante para `scripts/bench.sh` e `k6/compare.sh`, que rodam em contêiner Linux).
 - **Cabeçalho de autoria** em todo arquivo-fonte (autor, projeto, arquivo, descrição, copyright).
 - **Uma instrução SQL por método do repositório**, sempre nomeada no catálogo `SQL` de `ticketsRepo.ts`. É o que mantém a contagem da aplicação comparável à do `pg_stat_statements`.
 - **Sem segredo no repositório.** As senhas de desenvolvimento são públicas e dizem isso (`.env.example`, `SECURITY.md`).
