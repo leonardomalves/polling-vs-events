@@ -14,8 +14,7 @@ Os itens abaixo são limitações **conhecidas, documentadas e aceitas** para a 
 
 ## Como relatar uma vulnerabilidade
 
-Não abra uma issue pública. Use o relato privado de vulnerabilidades do GitHub (aba **Security** → **Report a vulnerability**) do repositório.
-`[A DEFINIR: Léo]` contato alternativo (por exemplo, um e-mail de segurança) e a confirmação de que o *Private vulnerability reporting* está habilitado, antes da `v0.1.0`.
+Não abra uma issue pública. Use o relato privado de vulnerabilidades do GitHub (aba **Security** → **Report a vulnerability**) do repositório, que está habilitado desde 30/11/2026.
 
 Alvos de resposta, de um projeto mantido por uma pessoa, e não compromissos contratuais: confirmação em até 7 dias e plano de correção em até 30 dias. A divulgação é coordenada: a correção e o aviso saem juntos.
 
