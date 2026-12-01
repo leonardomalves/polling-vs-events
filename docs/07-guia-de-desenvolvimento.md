@@ -246,7 +246,7 @@ Arquivos em `.github/workflows/`. **Os workflows estão escritos e foram validad
 | `codeql.yml` | `analyze` | Análise estática CodeQL em `push` e toda segunda-feira |
 | `release.yml` (tag `v*.*.*`) | `release` | Roda lint, typecheck, unitários e build; extrai as notas da versão do `CHANGELOG.md` (`scripts/release-notes.mjs`) e publica a release |
 
-O `dependabot.yml` atualiza npm, Docker, Docker Compose e GitHub Actions toda semana (commits `chore(deps)`).
+O `dependabot.yml` atualiza npm, Docker, Docker Compose e GitHub Actions toda semana (commits `chore(deps)`), com PRs agrupados por ecossistema. Em npm, Docker e Compose ele propõe só versões menores e de patch: versão maior é migração (por exemplo Node, TypeScript, Vitest, Prometheus, Redis, Grafana), feita à mão, com teste e, quando muda uma decisão, com ADR e linha no histórico. As Actions seguem as tags maiores.
 
 ## 9. Como gerar as capturas de tela
 

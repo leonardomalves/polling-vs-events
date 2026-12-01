@@ -4,7 +4,7 @@
 #
 # @project     polling-vs-events
 # @file        dependabot.yml
-# @description Weekly dependency updates for npm, Docker, Compose and GitHub Actions.
+# @description Weekly dependency updates: minor and patch for npm, Docker and Compose (major versions are migrations, done by hand with the ADR); GitHub Actions follow major tags.
 #
 # Copyright (c) 2026 Leonardo Lima
 
@@ -13,19 +13,41 @@ updates:
   - package-ecosystem: npm
     directory: '/'
     schedule: { interval: weekly }
+    open-pull-requests-limit: 5
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     commit-message: { prefix: 'chore(deps)' }
   - package-ecosystem: docker
     directories: ['/apps/api', '/apps/web', '/bench']
     schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     commit-message: { prefix: 'chore(deps)' }
   - package-ecosystem: docker-compose
     directory: '/infra'
     schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     commit-message: { prefix: 'chore(deps)' }
   - package-ecosystem: github-actions
     directory: '/'
     schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ['*']
     commit-message: { prefix: 'ci(deps)' }

@@ -130,7 +130,7 @@ quadrantChart
 | --- | --- |
 | Lockfile | `pnpm-lock.yaml` versionado; CI instala com `--frozen-lockfile` |
 | Versões | Imagens Docker com tag fixa (nunca `latest`); Node fixado em `.nvmrc` e `engines`; pacote `packageManager` fixa o pnpm |
-| Atualização | Dependabot semanal para `npm`, `docker` e `github-actions` (configuração em `07`), PRs agrupados por ecossistema |
+| Atualização | Dependabot semanal para `npm`, `docker`, `docker-compose` e `github-actions` (configuração em `07`), PRs agrupados por ecossistema; versões maiores de npm, Docker e Compose ficam fora dos PRs automáticos e são migradas à mão |
 | Auditoria | `pnpm audit --prod --audit-level=high` no job `security` (falha em alto ou crítico em produção); executado localmente em 30/11/2026: "No known vulnerabilities found" |
 | Segredos | gitleaks no job `security` (histórico completo, `fetch-depth: 0`); ainda não executado, pois o CI nunca rodou (AD-18) |
 | Imagens | Trivy sobre as imagens `pve-api` e `pve-web` e sobre o `Dockerfile` do bench; falha em crítico com correção disponível. **Planejado, não implementado**: o `ci.yml` de 30/11/2026 não tem Trivy (ST-008, v0.2) |
